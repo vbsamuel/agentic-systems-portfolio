@@ -1,6 +1,6 @@
 """One integrated execution of two configured real model-backed agents.
 
-Requires an OpenAI-compatible chat-completions endpoint, a Git worktree, a
+Requires an OpenAI-compatible or Ollama chat endpoint, a Git worktree, a
 catalog GET endpoint, and a channel GET/PUT endpoint. All inputs come from a
 single JSON configuration; no fake model fallback or generated success.
 Model proposals are recommendations; external mutation requires explicit
@@ -18,11 +18,13 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, TypeVar
-from urllib.request import Request, urlopen
 
 from .catalog import report
 from .engineering_flow import git_revision
 from .http_integration import Endpoint, call
+from .model_adapter import chat
+from .model_adapter import open_chat as urlopen
+from .model_router import route
 from .trace_spans import emit as trace_emit
 
 _T = TypeVar("_T")
@@ -30,43 +32,17 @@ _T = TypeVar("_T")
 
 def invoke_model(config: dict[str, Any], prompt: str) -> dict[str, Any]:
     """Submit one chat request and return the bounded reply, digest and usage."""
-    request = {
-        "model": config["model"],
-        "messages": [
-            {"role": "system", "content": config["system_prompt"]},
-            {"role": "user", "content": prompt},
-        ],
-        "temperature": 0,
-    }
-    if "max_tokens" in config:
-        request["max_tokens"] = int(config["max_tokens"])
-    data = json.dumps(request).encode()
-    req = Request(
-        config["url"],
-        data=data,
-        method="POST",
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + config["token"],
-        },
-    )
     span = trace_emit(
         "model_call_started",
         {
             "model": config["model"],
+            "route": config.get("route"),
             "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
         },
     )
     started = time.perf_counter_ns()
     try:
-        with urlopen(req, timeout=config["timeout_seconds"]) as response:
-            raw = response.read(config["max_response_bytes"] + 1)
-            if len(raw) > config["max_response_bytes"]:
-                raise ValueError("model response exceeds configured byte limit")
-            result = json.loads(raw)
-        answer = result["choices"][0]["message"]["content"]
-        if not isinstance(answer, str) or not answer.strip():
-            raise ValueError("empty model response")
+        answer, usage = chat(config, prompt, opener=urlopen)
     except Exception as error:
         trace_emit(
             "model_call_failed",
@@ -84,7 +60,7 @@ def invoke_model(config: dict[str, Any], prompt: str) -> dict[str, Any]:
             "model": config["model"],
             "latency_ms": round((time.perf_counter_ns() - started) / 1e6, 3),
             "response_sha256": hashlib.sha256(answer.encode()).hexdigest(),
-            "usage": result.get("usage", {}),
+            "usage": usage,
         },
         parent_id=span,
     )
@@ -92,7 +68,7 @@ def invoke_model(config: dict[str, Any], prompt: str) -> dict[str, Any]:
         "response": answer,
         "response_digest": hashlib.sha256(answer.encode()).hexdigest(),
         "model": config["model"],
-        "usage": result.get("usage", {}),
+        "usage": usage,
     }
 
 
@@ -169,7 +145,7 @@ def execute(config: dict[str, Any]) -> dict[str, Any]:
         "engineering",
         "model_investigation",
         lambda: invoke_model(
-            config["model_endpoint"],
+            route(config["model_endpoint"], "diagnosis"),
             json.dumps(
                 {
                     "task": "Diagnose the actual observed engineering failure and propose bounded repair steps. Do not claim modifications occurred.",
@@ -191,7 +167,7 @@ def execute(config: dict[str, Any]) -> dict[str, Any]:
         "catalog",
         "model_investigation",
         lambda: invoke_model(
-            config["model_endpoint"],
+            route(config["model_endpoint"], "catalog"),
             json.dumps(
                 {
                     "task": "Investigate these observed catalog discrepancies and propose safe remediation. Do not claim updates occurred.",

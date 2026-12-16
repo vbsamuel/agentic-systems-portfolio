@@ -12,7 +12,9 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from agentic_portfolio import repair_agent, repair_replay
+from env_scope import temporary_env
+
+from agentic_portfolio import model_router, repair_agent, repair_replay
 
 
 def seal(record):
@@ -62,7 +64,7 @@ class ReplayTests(unittest.TestCase):
             "rationale": "match expected value",
         }
 
-    def model(self, **changes):
+    def model(self, identity="test-only", **changes):
         text = json.dumps(self.proposal | changes)
         return patch.object(
             repair_agent,
@@ -71,9 +73,74 @@ class ReplayTests(unittest.TestCase):
                 "response": text,
                 "response_digest": hashlib.sha256(text.encode()).hexdigest(),
                 "usage": {"total_tokens": 45},
-                "model": "test-only",
+                "model": identity,
             },
         )
+
+    def test_managed_outcomes(self):
+        path = self.root / "report.json"
+
+        def extract(report):
+            data = json.dumps(report).encode()
+            path.write_bytes(data)
+            return model_router.experience(path, hashlib.sha256(data).hexdigest())
+
+        with self.model():
+            with self.assertRaisesRegex(ValueError, "no verified outcome"):
+                extract(repair_agent.execute(self.config))
+            with self.assertRaisesRegex(ValueError, "managed repair"):
+                extract(
+                    repair_agent.execute(
+                        self.config, approve=lambda r: r["proposal_digest"]
+                    )
+                )
+        with (
+            temporary_env({"MODEL_ROUTER": "config/model-router.example.json"}),
+            self.model(),
+        ):
+            with self.assertRaisesRegex(ValueError, "identity changed"):
+                extract(
+                    repair_agent.execute(
+                        self.config, approve=lambda r: r["proposal_digest"]
+                    )
+                )
+        files = []
+        for value in (4, 4, 6):
+            with (
+                temporary_env({"MODEL_ROUTER": "config/model-router.example.json"}),
+                self.model(identity="gemma4:e4b", new_text=f"value = {value}"),
+            ):
+                report = repair_agent.execute(
+                    self.config, approve=lambda r: r["proposal_digest"]
+                )
+                row = extract(report)
+                self.assertEqual(row["outcome"], int(value == 4))
+                self.assertEqual(row["evidence_sha256"], report["integrity"])
+                self.assertNotIn("math_example", str(row))
+                saved = self.root / f"record-{len(files)}"
+                saved.write_bytes(path.read_bytes())
+                files.append(
+                    [str(saved), hashlib.sha256(saved.read_bytes()).hexdigest()]
+                )
+        policy = Path("config/model-router.example.json")
+        args = [
+            "router",
+            "update",
+            str(policy),
+            "--sha256",
+            hashlib.sha256(policy.read_bytes()).hexdigest(),
+            "--training",
+            *files[0],
+            "--validation",
+            *files[1],
+        ]
+        output = io.StringIO()
+        with patch.object(sys, "argv", args), redirect_stdout(output):
+            self.assertEqual(model_router.main(), 0)
+        learned = json.loads(output.getvalue())
+        self.assertEqual(learned["training"][0]["outcome"], 1)
+        with self.assertRaisesRegex(ValueError, "calibration"):
+            model_router.update(learned, [], [files[2]])
 
     def test_rejections(self):
         with (

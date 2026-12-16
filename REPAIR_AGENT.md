@@ -12,7 +12,7 @@ Keep validators, test data, build scripts and configuration outside the edit all
 
 ## Configure the run
 
-Use a private JSON file outside both checkouts. Supply the target repository root, the actual command and a model endpoint approved to receive the selected source files and diagnostics. The following values illustrate the schema.
+Use a private JSON file outside both checkouts. Supply the target repository root, the actual command and a model endpoint approved to receive the selected source files and diagnostics. The following example uses an OpenAI-compatible endpoint for a custom repository. The [demo](QUICKSTART.md#run-the-live-demo) has its own local Ollama default. If `MODEL_ROUTER` points to a [deployment policy](docs/MODEL_ROUTING.md), it takes precedence over the model endpoint in this file.
 
 ```json
 {
@@ -39,7 +39,7 @@ Use a private JSON file outside both checkouts. Supply the target repository roo
 
 - **Repository** must have a commit and a clean working tree. Provide normalized, repository-relative paths to tracked regular files. Absolute paths, traversal and symbolic links are rejected.
 - **Validation** runs the argument vector directly in the detached worktree. Shell pipes, variable expansion and command substitution are unavailable. The runner removes `PYTHONPATH` and gives each invocation its own Python bytecode cache. The timeout applies to each validation invocation.
-- **Model** receives the selected files, validation command and captured failure output. The [adapter](src/agentic_portfolio/integrated_run.py) sends the configured token as a bearer credential. The example assumes a local provider that accepts a placeholder. Restrict access to any configuration carrying a real credential.
+- **Model** receives the selected files, validation command and captured failure output. The example assumes a local server that accepts a placeholder bearer token. Confirm the active route and restrict access to any configuration carrying a real credential.
 - **Commit identity** supplies Git author information. It cannot establish the identity of the reviewer.
 
 ## Inspect the proposal

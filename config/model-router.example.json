@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "allowed": [
+    "gemma-local"
+  ],
+  "deployments": {
+    "gemma-local": {
+      "provider": "google",
+      "model": "gemma4:e4b",
+      "revision": "e4b",
+      "protocol": "ollama",
+      "url": "http://127.0.0.1:11434/api/chat",
+      "capabilities": [
+        "chat",
+        "json",
+        "code",
+        "catalog"
+      ]
+    },
+    "deepseek-local": {
+      "provider": "deepseek",
+      "model": "deepseek/deepseek-r1-0528-qwen3-8b",
+      "revision": "0528",
+      "protocol": "openai",
+      "url": "http://127.0.0.1:1234/v1/chat/completions",
+      "capabilities": [
+        "chat",
+        "json",
+        "code"
+      ]
+    }
+  },
+  "training": [],
+  "validation": []
+}

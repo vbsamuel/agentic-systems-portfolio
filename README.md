@@ -24,11 +24,13 @@ flowchart TD
 
 The [demo](src/agentic_portfolio/demo.py) creates a temporary repository where `increment(0)` returns `-1` instead of `1`. The model may edit `arithmetic.py`. The validator lives outside that allowlist.
 
-Authorized users with Git, Python and a local chat server can set `MODEL_URL` and `MODEL_NAME` as described in the [quickstart](QUICKSTART.md), then run from the repository root.
+With no model settings, the demo uses Gemma 4 (`gemma4:e4b`) through local Ollama at `http://127.0.0.1:11434/api/chat`. Follow the [quickstart](QUICKSTART.md#run-the-live-demo) to prepare the model, then run from the repository root.
 
 ```sh
 PYTHONPATH=src python3 -m agentic_portfolio.demo
 ```
+
+For an OpenAI-compatible endpoint such as a DeepSeek deployment, set `MODEL_URL` and `MODEL_NAME` together. Supply `MODEL_TOKEN` if required. A [deployment policy](docs/MODEL_ROUTING.md) selected by `MODEL_ROUTER` takes precedence for all model calls.
 
 **No model available?** Run the [offline walkthrough](QUICKSTART.md#check-the-repair-controls-offline). It exercises real Git commits, worktrees and validation subprocesses using controlled proposals, including cases where the runner must refuse to save a candidate.
 

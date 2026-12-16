@@ -126,6 +126,7 @@
         "effect_ledger",
         "http_integration",
         "integrated_run",
+        "model_router",
         "ssh_approval"
       ],
       "libraries": [
@@ -247,6 +248,7 @@
         "test_demo.py"
       ],
       "imports": [
+        "model_router",
         "repair_agent"
       ],
       "libraries": [
@@ -560,7 +562,6 @@
       "observation": "Stage observations and tool spans",
       "recovery": "Inspect subprocess and channel state before repeat",
       "external": [
-        "model_http",
         "validator"
       ],
       "tests": [
@@ -571,6 +572,8 @@
         "catalog",
         "engineering_flow",
         "http_integration",
+        "model_adapter",
+        "model_router",
         "trace_spans"
       ],
       "libraries": [
@@ -584,7 +587,6 @@
         "sys",
         "time",
         "typing",
-        "urllib.request",
         "uuid"
       ],
       "surface": [
@@ -595,6 +597,32 @@
         "stage"
       ],
       "cli": true
+    },
+    "learning": {
+      "owner": "agentic_portfolio.learning",
+      "entry": "scores",
+      "job": "Estimate task rewards",
+      "ingress": "Verified binary outcomes and deployment digests",
+      "transition": "Accumulate Bernoulli observations and evaluate withheld outcomes",
+      "exit": "Posterior means and Brier losses",
+      "mutation": "None",
+      "observation": "Counts by deployment",
+      "recovery": "Reject duplicate or malformed observations",
+      "tests": [
+        "test_learning.py"
+      ],
+      "external": [],
+      "imports": [],
+      "libraries": [
+        "math",
+        "re",
+        "typing"
+      ],
+      "surface": [
+        "held_out",
+        "scores"
+      ],
+      "cli": false
     },
     "live_e2e": {
       "owner": "agentic_portfolio.live_e2e",
@@ -673,6 +701,74 @@
         "create_server",
         "handler_for",
         "main"
+      ],
+      "cli": true
+    },
+    "model_adapter": {
+      "owner": "agentic_portfolio.model_adapter",
+      "entry": "chat",
+      "job": "Exchange one chat request",
+      "ingress": "Protocol, endpoint, prompt and limits",
+      "transition": "Encode and send one bounded non-streaming request",
+      "exit": "Text response and usage",
+      "mutation": "Transmit prompt to configured model",
+      "observation": "Provider usage and transport exceptions",
+      "recovery": "Reject redirects, truncation and invalid responses",
+      "tests": [
+        "test_model_adapter.py"
+      ],
+      "external": [
+        "model_http"
+      ],
+      "imports": [
+        "http_integration"
+      ],
+      "libraries": [
+        "collections.abc",
+        "contextlib",
+        "json",
+        "typing",
+        "urllib.parse",
+        "urllib.request"
+      ],
+      "surface": [
+        "chat",
+        "open_chat"
+      ],
+      "cli": false
+    },
+    "model_router": {
+      "owner": "agentic_portfolio.model_router",
+      "entry": "route",
+      "job": "Select an eligible model deployment",
+      "ingress": "Task, endpoint settings and optional policy file",
+      "transition": "Filter by permission and capabilities before ranking calibrated scores",
+      "exit": "Endpoint with decision receipt or offline candidate policy",
+      "mutation": "Read local policy and pinned reports, print CLI output",
+      "observation": "Policy digest, eligible deployment digests, scores and validation",
+      "recovery": "Reject malformed, unsupported or poorly calibrated routes before dispatch",
+      "tests": [
+        "test_model_router.py",
+        "test_replay.py"
+      ],
+      "external": [],
+      "imports": [
+        "learning",
+        "repair_replay"
+      ],
+      "libraries": [
+        "argparse",
+        "hashlib",
+        "json",
+        "os",
+        "pathlib",
+        "typing"
+      ],
+      "surface": [
+        "experience",
+        "main",
+        "route",
+        "update"
       ],
       "cli": true
     },
@@ -966,6 +1062,7 @@
       ],
       "imports": [
         "integrated_run",
+        "model_router",
         "repair_replay",
         "trace_spans"
       ],
@@ -1231,7 +1328,8 @@
       "observation": "Model identity and response metadata",
       "recovery": "Treat interrupted usage as unknown and review any new proposal",
       "tests": [
-        "test_native_spans.py"
+        "test_native_spans.py",
+        "test_model_adapter.py"
       ]
     },
     "catalog_http": {

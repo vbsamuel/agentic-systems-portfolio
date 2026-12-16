@@ -4,7 +4,7 @@ Use this procedure to exercise a repair and a catalog correction against synthet
 
 ## Prepare a fresh review
 
-From the repository root on Linux, set `BASE` to a local copy of the [example configuration](config/local-vertical.example.json) outside the checkout. Set the URL, model name and token for each local model endpoint. Use only synthetic records and disposable local credentials. Keep catalog writeback disabled. Keep signing keys and sensitive files inaccessible to the validation process. A worktree alone cannot isolate host permissions.
+From the repository root on Linux, set `BASE` to a local copy of the [example configuration](config/local-vertical.example.json) outside the checkout. The example uses local Ollama. For another server set its protocol, URL, model name and any required credential. Check the [deployment policy](docs/MODEL_ROUTING.md) if `MODEL_ROUTER` is set. It takes precedence for both the repair and the product comparison. Use only synthetic records and disposable local credentials. Keep catalog writeback disabled. Keep signing keys and sensitive files inaccessible to the validation process. A worktree alone cannot isolate host permissions.
 
 ```sh
 RUN=$(mktemp -d)

@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from .integrated_run import invoke_model
+from .model_router import route
 from .repair_replay import VERSION, approval_digest, fingerprint, replay
 from .trace_spans import emit as trace_emit
 
@@ -271,12 +272,14 @@ def _attempt(
                     "failure": baseline,
                 }
             )
-            endpoint = config["model_endpoint"]
+            endpoint = route(config["model_endpoint"], "repair")
             event(
                 "model_request",
                 prompt_sha256=hashlib.sha256(prompt.encode()).hexdigest(),
                 prompt_bytes=len(prompt.encode()),
                 model=endpoint.get("model"),
+                route=endpoint.get("route"),
+                protocol=endpoint.get("protocol", "openai"),
                 endpoint_sha256=fingerprint(endpoint["url"]),
                 system_sha256=fingerprint(endpoint.get("system_prompt")),
                 settings_sha256=fingerprint(
@@ -381,7 +384,7 @@ def _attempt(
                 "-p",
                 head,
                 "-m",
-                "agent: verified correction",
+                f"agent: verified correction\n\nRepair-Run: {report['run_id']}",
             )
             clean(source)
             ref = "refs/agentic-repairs/" + candidate_revision

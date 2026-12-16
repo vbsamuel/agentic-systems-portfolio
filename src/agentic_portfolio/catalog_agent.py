@@ -15,6 +15,7 @@ from .catalog import report
 from .effect_ledger import EffectLedger
 from .http_integration import Endpoint, call
 from .integrated_run import invoke_model
+from .model_router import route
 from .ssh_approval import verify as verify_ssh_approval
 
 
@@ -52,7 +53,7 @@ def decide(
             ),
         }
     else:
-        response = invoke_model(model_config, prompt)
+        response = invoke_model(route(model_config, "catalog"), prompt)
         raw = response["response"].strip()
         if raw.startswith("```"):
             raw = raw.split("\n", 1)[1].rsplit("```", 1)[0].strip()

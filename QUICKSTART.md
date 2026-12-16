@@ -32,11 +32,31 @@ Read the final unittest result for each command. An individual test can intentio
 
 ## Run the live demo
 
-Start a local server that implements the chat completions API and load a model that can return JSON. Use its full endpoint and exact model identifier. The URL below is an example. Supply `MODEL_TOKEN` through the environment only if required. Keep credentials out of shell history and check the [data boundary](BOUNDARIES.md) first.
+Choose your model before running the demo. Check the [data boundary](BOUNDARIES.md) first. If `MODEL_ROUTER` points to a [deployment policy](docs/MODEL_ROUTING.md), that policy takes precedence for **all model calls**. Confirm the selected destination can receive the inputs.
+
+### Local Ollama
+
+With no model environment variables set, the demo sends requests to `http://127.0.0.1:11434/api/chat` for Gemma 4 (`gemma4:e4b`). Start Ollama locally. If the model is missing, download it before running the demo.
+
+```sh
+ollama pull gemma4:e4b
+ollama list
+```
+
+### Optional OpenAI-compatible endpoint
+
+Without a deployment policy, you can select another server, including one serving DeepSeek. Set both variables in the same shell. Replace the example URL and model ID with the full chat completions endpoint and exact identifier your server accepts. Supply `MODEL_TOKEN` through the environment if authentication is required. Keep credentials out of shell history.
 
 ```sh
 export MODEL_URL='http://127.0.0.1:1234/v1/chat/completions'
 export MODEL_NAME='replace-with-your-loaded-model-id'
+```
+
+### Inspect the repair
+
+Run this command after choosing a route. For local Ollama, skip the optional exports above.
+
+```sh
 python3 -m agentic_portfolio.demo
 ```
 
@@ -78,7 +98,8 @@ Expect an empty working-tree status and a diff confined to the proposed edit. Ke
 
 | Symptom | Next check |
 | --- | --- |
-| Missing model settings | Export both variables in the shell that runs the demo. Configuration errors can occur before a directory is created. |
+| Unexpected provider | Check `MODEL_ROUTER` and its policy first. Then check whether the shell supplies both `MODEL_URL` and `MODEL_NAME`. |
+| Local model unavailable | Confirm Ollama is running and `ollama list` includes `gemma4:e4b`. |
 | Connection refused or invalid response | Check the server address, loaded model and response contract. The runner does not substitute a fallback answer. |
 | `DECLINED` or `AWAITING_APPROVAL` | No candidate is expected. A preview does not grant permission for a later run. |
 | `FAILED_VERIFICATION` | Compare baseline and post-edit diagnostics. Preserve the failing example and keep the validator unchanged. |

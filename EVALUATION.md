@@ -27,7 +27,9 @@ PYTHONPATH=src:tests python -m unittest -v test_evaluate \
 
 Start with a clean checkout and a trusted local endpoint configured as in [Quickstart](QUICKSTART.md). Run in an isolated environment. A restricted syntax tree reduces the accepted language but cannot enforce CPU or memory safety. Keep unrelated secrets and data out of the execution environment.
 
-Record the commit, exact served model build or weights digest, server version, decoding defaults, hardware and reviewer policy. The [endpoint adapter](src/agentic_portfolio/demo.py) reads `MODEL_URL`, `MODEL_NAME` and optional `MODEL_TOKEN`. The [request implementation](src/agentic_portfolio/integrated_run.py) requests temperature zero and leaves the token limit to the server in this configuration. A model alias can change between calls.
+The harness uses the [demo model selection](QUICKSTART.md#run-the-live-demo). With no model settings it uses local Ollama and Gemma 4 (`gemma4:e4b`). The [deployment policy](docs/MODEL_ROUTING.md) selected by `MODEL_ROUTER` takes precedence over endpoint overrides.
+
+Record the revision, effective route, exact served model build or weights digest, server version, decoding parameters, hardware and reviewer policy. Retain the policy revision if applicable. A model alias can change between calls, so check which model actually served each case before comparing outcomes.
 
 ```bash
 export PYTHONPATH=src

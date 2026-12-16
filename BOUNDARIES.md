@@ -1,6 +1,6 @@
 # Trust boundaries
 
-The operator supplies a trusted repository, allowlist, test command and endpoint. Source snippets and failure output can cross the model boundary. Use only approved data. Treat responses, diagnostic text and rendered diffs as untrusted.
+The operator supplies a trusted repository, allowlist and test command. Verify the destination before sending source snippets or failure output. A [deployment policy](docs/MODEL_ROUTING.md) selected by `MODEL_ROUTER` takes precedence over local defaults and explicit endpoints. Use only approved data. Treat responses, diagnostic text and rendered diffs as untrusted.
 
 | Threat | Control | Remaining risk |
 | --- | --- | --- |

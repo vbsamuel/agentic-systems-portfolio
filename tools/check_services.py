@@ -31,12 +31,12 @@ def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def _external_calls(tree: ast.Module) -> list[str]:
+def _external_calls(tree: ast.Module, module: str) -> list[str]:
     """Classify direct adapters used by this package without running their code."""
     calls = {
         "sqlite3.connect": "sqlite",
         "urlopen": "model_http",
-        "build_opener": "catalog_http",
+        "build_opener": "model_http" if module == "model_adapter" else "catalog_http",
         "fcntl.flock": "lock",
         "msvcrt.locking": "lock",
     }
@@ -120,7 +120,7 @@ def inspect_module(path: Path) -> dict[str, Any]:
             if not cli:
                 raise ValueError(f"{path.name}: expected main() in CLI guard")
     return {
-        "external": _external_calls(tree),
+        "external": _external_calls(tree, path.stem),
         "imports": sorted(local),
         "libraries": sorted(libraries),
         "surface": sorted(public),
