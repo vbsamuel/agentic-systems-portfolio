@@ -1,7 +1,16 @@
 # Additional workflows
 
-The [catalog correction workflow](CATALOG_AGENT.md) compares authoritative data with a local publishing service. A proposed write requires signed operator approval. Verify the result with an independent readback. This is a separate operation from testing an engineering change.
+The [repair demo](QUICKSTART.md) ends with a candidate for inspection. The optional catalog example adds a separate decision about changing data in a local HTTP service. A successful repair grants no publication authority.
 
-[Integrated workflow](INTEGRATED_RUN.md) · [Operator review](OPERATOR_RELEASE.md) · [Workbench](WORKBENCH_AND_CLOSURE.md)
+| If you need to | Start here |
+| --- | --- |
+| Trace state and recovery across Git and HTTP | [Coordinator](LIVE_E2E.md) |
+| Investigate without publishing | [Diagnostics](INTEGRATED_RUN.md) |
+| Trace state and recovery across Git and HTTP | [Coordinator](LIVE_E2E.md) |
+| Investigate without publishing | [Diagnostics](INTEGRATED_RUN.md) |
+| Check what a correction would replace and how a failed write is investigated | [Catalog decisions](CATALOG_AGENT.md) |
+| Run the synthetic scenario and decide whether to sign a local change | [Operator procedure](OPERATOR_RELEASE.md) |
+| Follow a running process on the same machine | [Live monitor](LIVE_MONITOR.md) |
+| Inspect saved evidence without starting a service | [Offline workbench](WORKBENCH.md) |
 
-[Dated local records](LOCAL_RELEASE_2026-10-13.md) describe earlier code. They cannot establish current branch behavior or production readiness. Historical instructions may predate interactive repair approval.
+Keep run directories outside the checkout. Configuration, prompts, diffs, observed products and validation output can contain sensitive data.

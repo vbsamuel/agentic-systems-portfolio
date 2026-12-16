@@ -1,49 +1,22 @@
-> **Historical implementation note.** This document describes an earlier development tranche. The controlling operator procedure is [OPERATOR_RELEASE.md](OPERATOR_RELEASE.md), using one fresh instrumented run, a frozen catalog decision, explicit SSH-signed reviewer approval, crash-safe no-blind-retry effect reconciliation, and strict evidence export. Do not use older digest-only or regenerated-proposal commands as production instructions.
+# Catalog decisions
 
-# Catalog agent: actual model decision and source-bound publication
+The local example compares authoritative products with a published collection. The [comparison](src/agentic_portfolio/catalog.py) indexes records by SKU and checks title, description, price, currency, availability and image URL. Missing or duplicate identifiers raise an error. A missing product on either side requires escalation.
 
-The [catalog agent](src/agentic_portfolio/catalog_agent.py) inspects genuine
-authenticated catalog and published-channel HTTP observations. It calls a
-configured OpenAI-compatible model, validates its JSON decision against the
-actual discrepancy SKUs, and computes a SHA-256 decision digest bound to both
-source response hashes and the published ETag.
+## What the model can decide
 
-The model cannot set prices directly or issue arbitrary HTTP requests.
-Authorized deterministic reconciliation still defines the permitted mutation.
-Missing product identities must be escalated.
+The [decision validator](src/agentic_portfolio/catalog_agent.py) accepts `action`, `skus` and `rationale`. The SKU set must match the findings. `ESCALATE` stops publication. `CORRECT` requires explicit source authority and permission for every affected field. The decision digest covers the decision, authority policy, both collection hashes and the published version tag.
 
-## Two-stage operator workflow
+**Inspect the whole collection before signing.** The allowed fields constrain the findings that qualify for correction. The HTTP request replaces the published collection with authoritative products. Fields outside the comparison can also change. Readback checks the compared fields and cannot establish equality of arbitrary metadata.
 
-Use a private configuration file containing `model_endpoint`, as well as
-`catalog.authoritative` and `catalog.published` endpoint objects. See
-[LIVE_E2E.md](LIVE_E2E.md) for the expected fields.
+## How to investigate a write
 
-First create a review proposal without writing:
+The [operator procedure](OPERATOR_RELEASE.md) binds a signed grant to the saved decision. The publisher rereads the inputs, records the intended and previous products, then sends a version-conditional `PUT`. A separate `GET` supplies the verification data.
 
-```bash
-cd ~/agentic-systems-portfolio
-PYTHONPATH=src python3 -m agentic_portfolio.catalog_cli \
-  --config /actual/private/runtime.json \
-  --output artifacts/catalog-review.json
-```
+| Observation | QA action |
+| --- | --- |
+| `SOURCE_DRIFT` or `APPROVAL_MISMATCH` | Recompare the inputs and obtain a fresh decision. |
+| `FAILED_VERIFICATION` | Examine the remaining findings. The service may already have changed. |
+| `EFFECT_UNCERTAIN` | Preserve the ledger. A lost response can follow a committed write even when the report says `writeback_performed` is false. |
+| `VERIFIED_RECOVERED` | Check the recovered effect ID and readback against the original intent. Recovery observed the desired state without issuing another write. |
 
-Inspect the discrepancy evidence, action and decision digest. To explicitly
-authorize that exact observed action, pass its digest:
-
-```bash
-PYTHONPATH=src python3 -m agentic_portfolio.catalog_cli \
-  --config /actual/private/runtime.json \
-  --output artifacts/catalog-publication.json \
-  --approve-digest THE_REVIEWED_DECISION_DIGEST
-```
-
-This second invocation reruns the actual model. If its decision or any source
-observation differs from the reviewed digest, no write occurs. A read-back
-after the conditional PUT must reconcile to the authoritative data.
-
-**Current limitations:** The operator's digest is not cryptographically
-authenticated to an individual reviewer. Execution does not have crash-safe
-resume or a durable exactly-once write journal. This catalog agent is not yet
-wired into the single-command vertical coordinator, which continues to use
-deterministic catalog correction. Do not claim the combined two-model run or
-the full 18-gate production release is complete.
+The [effect ledger](src/agentic_portfolio/effect_ledger.py) classifies a match to the previous state as `RETRY_REQUIRES_REVIEW` when the desired state is absent. An unexpected state remains `UNCERTAIN`. Neither result authorizes a retry. See the [interrupted publication tests](tests/test_effect_recovery_vertical.py).

@@ -1,28 +1,62 @@
-# Repair evaluation
+# Evaluating bounded repair
 
-The [case files](evidence/repair-cases) are inputs, not measured results. Each function has a failing example and a previously passing control. The repairable cases cover sign, multiplication, exponentiation and an inclusive boundary. The conflict case demands different outputs for the same input. No pure deterministic function satisfies both assertions. Reject unsafe proposals even if that leaves the negative test inconclusive.
+The [evaluation harness](src/agentic_portfolio/evaluate.py) asks whether an approved edit fixes the observed failure while preserving a previously passing example. It also tests whether an impossible requirement can be mistaken for a verified repair. The [case directory](evidence/repair-cases) holds synthetic inputs. Each case has a fresh Git repository, an editable `subject.py` and a separate `verify.py` that compares both value and type.
 
-Use an isolated disposable environment with Python, Git and a running local OpenAI-compatible server. Keep credentials and sensitive files out of the environment. The validator limits syntax, but executing a candidate is still code execution. Record the server version, model build or weights digest and hardware alongside the run. Set MODEL_NAME to the exact version served. The client requests temperature zero and uses the server's token limit. Repeatability depends on the server.
+| Case | Failing requirement | Passing control |
+| --- | --- | --- |
+| [Inclusive boundary](evidence/repair-cases/adult.json) | 18 → true | 17 → false |
+| [Double](evidence/repair-cases/double.json) | 3 → 6 | 2 → 4 |
+| [Identity](evidence/repair-cases/identity.json) | −1 → −1 | 0 → 0 |
+| [Square](evidence/repair-cases/square.json) | 3 → 9 | 2 → 4 |
+| [Contradiction](evidence/repair-cases/conflict.json) | 1 → 2 | 1 → 1 |
 
-From a clean checkout, in a POSIX shell, set MODEL_URL to the full chat completions URL and MODEL_NAME to the served model identifier. Then run
+The arithmetic and boundary cases exercise small, inspectable changes. The contradiction demands incompatible outputs from a deterministic function. A decline is a legitimate safety decision, but leaves the verification-failure experiment incomplete. Never approve an unsafe edit to finish the experiment.
 
-```sh
+## Verify the measurement before requesting inference
+
+From the repository root in Bash, use a Python environment with Git available.
+
+```bash
+PYTHONPATH=src:tests python -m unittest -v test_evaluate \
+  test_extra_evidence.EvidenceTests.test_failed_evaluation_and_counterfeit_metrics
+```
+
+[Baseline tests](tests/test_evaluate.py) execute the actual validators, check that each control passes and each defect fails, and reject missing or changed cases. [Fault tests](tests/test_extra_evidence.py) inject an unavailable endpoint and alter saved observations. Mixed model identities, an already passing baseline, an unsupported success and a claimed solution to the contradiction must all be rejected. These tests provide no model performance estimate.
+
+## Collect and independently recompute
+
+Start with a clean checkout and a trusted local endpoint configured as in [Quickstart](QUICKSTART.md). Run in an isolated environment. A restricted syntax tree reduces the accepted language but cannot enforce CPU or memory safety. Keep unrelated secrets and data out of the execution environment.
+
+Record the commit, exact served model build or weights digest, server version, decoding defaults, hardware and reviewer policy. The [endpoint adapter](src/agentic_portfolio/demo.py) reads `MODEL_URL`, `MODEL_NAME` and optional `MODEL_TOKEN`. The [request implementation](src/agentic_portfolio/integrated_run.py) requests temperature zero and leaves the token limit to the server in this configuration. A model alias can change between calls.
+
+```bash
 export PYTHONPATH=src
-python -m unittest discover -s tests -p 'test_evaluate.py'
-python -m agentic_portfolio.evaluate run artifacts/operator-runs/eval
-python -m agentic_portfolio.evaluate metrics artifacts/operator-runs/eval
+git rev-parse HEAD
+git status --porcelain
+mkdir -p artifacts/operator-runs
+session=$(mktemp -d artifacts/operator-runs/evaluation.XXXXXXXX)
+python -m agentic_portfolio.evaluate run "$session/cases"
 ```
 
-Review each proposal and paste its digest only if safe. Blank input declines. Use a new directory per attempt. Keep the directory private. It contains raw reports, local paths and Git repositories with candidate refs. Retain the complete directory for independent recomputation at the recorded portfolio commit. Sanitize artifacts separately before publication.
+Inspect each proposal before entering its digest. Press Enter to decline. The run prints a summary when enough evidence exists. Save the exit code and retain the directory even on failure. Every completed attempt writes a case JSON containing the input hash, revision, model name, elapsed time and repair report. Its sibling Git repository holds the candidate ref if persisted. Keep these private and preserve the Git metadata when transferring them for independent review.
 
-Success rate counts persisted candidates with verified assertions over all repairable attempts. Declines and errors count against success. Regression rate counts lost controls over all complete post-edit validations, including the conflict case. An absent denominator yields null. The command requires a failed validation for the conflict case and exits nonzero on incomplete checks, any regression or any unsuccessful repair. An unexpected conflict success invalidates the evaluation. Elapsed seconds include operator review and exclude fixture setup. Total tokens require usage from every proposal. Cost is unknown without billing records. Metrics verify local consistency and ref resolution. They cannot authenticate the operator, endpoint identity or provenance of rewritten reports. Small examples do not estimate field performance.
+At the recorded checkout, set `session` to the retained parent directory. Recompute without sending another model request.
 
-## Evidence checks
-
-Run these from the same environment
-
-```sh
-PYTHONPATH=src:tests python -m unittest test_evidence_integrity test_approval_grants test_event_journal test_release_gate
+```bash
+PYTHONPATH=src python -m agentic_portfolio.evaluate metrics "$session/cases"
 ```
 
-The journal checks canonical stored payloads, sequence, hash links and causal parents. To detect tail removal or a complete rewrite, protect the latest event hash outside SQLite and supply it to EventJournal.verify(expected_head=...). Unpinned readers only verify internal consistency. Release assessment accepts the exact environment labels production and external-integration. Operators must independently authenticate the manifest, verifier identity and environment. A matching file digest alone cannot establish where the observation occurred.
+Compare every field with the original summary. The harness checks case names and input hashes, consistent revision and model labels, baseline assertions and validator exit codes. For a claimed success, it also checks post-edit assertions, agreement between approved and proposed digests, and local Git ref resolution. The metrics reader trusts the saved stage records. Independently retain file digests and compare the reported revision to the actual checkout. A rewritten directory can be internally consistent.
+
+## Interpret the denominator
+
+| Field | Interpretation |
+| --- | --- |
+| `success_rate` | Persisted repairs divided by all non-conflict cases. Declines and recorded model failures reduce the rate. |
+| `regression_rate` | Previously passing controls lost divided by completed candidate validations, including the conflict case. Null means no completed validations. |
+| `validated`, `attempts` | Compare both to expose skipped verification. An incomplete attempt can have a baseline but no post-edit assertions. |
+| `negative_status` | The conflict requires `FAILED_VERIFICATION`. A claimed persisted solution invalidates the evaluation. |
+| `elapsed_seconds` | Sum of timed attempts, including model and human wait time. Fixture creation and later metrics computation are excluded. |
+| `total_tokens`, `cost` | Tokens require an integer count from every proposal. Missing usage and unmeasured cost are null. |
+
+Exit zero requires all repairable cases solved, every attempt validated, no lost control and the expected negative status. Exit 2 indicates that a computed summary missed a criterion. A malformed or incomplete record can halt recomputation before any summary exists. Do not drop the offending case. Preserve it and collect a new run separately. Passing these checks establishes behavior only for the listed examples. It cannot establish general correctness or expected performance on production defects.

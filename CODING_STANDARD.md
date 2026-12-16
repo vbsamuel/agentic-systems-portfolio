@@ -30,7 +30,7 @@ This standard applies to changes to the Python package, its tests, verification 
 
 ## Verification and evidence
 
-Run the [quality commands](QUICKSTART.md) at the repository root in a clean checkout. Use the versions in [CI](.github/workflows/verify.yml). The [coverage policy](pyproject.toml) requires every measured executable line of the package to run. Branch coverage, input coverage, fault detection, live inference and production safety are separate questions.
+Run the [quality commands](QA.md#reproduce-the-checks) at the repository root in a clean checkout. Use the versions in [CI](.github/workflows/verify.yml). The [coverage policy](pyproject.toml) requires every measured executable line of the package to run. Branch coverage, input coverage, fault detection, live inference and production safety are separate questions.
 
 The [test inventory](tests/required.txt) is reviewed source. To propose a change, compare discovery with the inventory before editing it.
 

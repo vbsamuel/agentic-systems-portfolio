@@ -1,45 +1,85 @@
-# Review a proposed repair
+# Run and inspect a repair
 
-Use an authorized Linux checkout, Git and Python 3.10 or later. See [LICENSE](LICENSE). Work in an isolated environment with no private files or credentials. The demo uses the Python standard library.
+Use a disposable Linux environment with Git and Python 3.12, matching [CI](.github/workflows/verify.yml). The package uses the Python standard library at runtime. These instructions are for users authorized under the [license](LICENSE).
 
-Start a local OpenAI-compatible chat server with a model loaded. Substitute its actual model ID and full endpoint below. No paid provider is required.
+From the repository root, record the revision and check for local changes.
 
 ```sh
 git --version
 python3 --version
 git rev-parse HEAD
 git status --short
-export MODEL_URL=http://127.0.0.1:1234/v1/chat/completions
-export MODEL_NAME='replace-with-loaded-model-id'
-PYTHONPATH=src python3 -m agentic_portfolio.demo
+export PYTHONPATH=src
 ```
 
-Inspect the reported baseline, path, replacement and rationale. Decline unexpected changes. To authorize the displayed proposal, enter its digest when prompted. Inspect the reported repository and candidate ref with `git -C "$REPO" show "$REF"`, setting those variables from this run. Do not merge automatically.
+## Check the repair controls offline
 
-## Troubleshooting
-
-- **No model response** â€” Check the server, model ID, endpoint and any required local token. A health check alone cannot verify repair.
-- **Invalid proposal or failing tests** â€” Keep the failure output. Inspect the actual diff and check coverage before trying again. Never relax the tests to qualify a candidate.
-- **Dirty source** â€” Use a clean clone. Preserve uncommitted changes.
-- **Can I check the controls offline?** Run `PYTHONPATH=src python3 -m unittest discover -s tests -v`. Some tests use controlled inputs. They cannot establish model behavior.
-- **What does this add to a patch review?** A diff shows changed lines. The runner also constrains where the edit occurs and records the outcome of executing the selected check. Reviewers still judge intent, test adequacy and release risk.
-
-See [repair details](REPAIR_AGENT.md) and [boundaries](BOUNDARIES.md).
-
-## Reproduce quality checks
-
-Use the Python and tool versions in the [workflow](.github/workflows/verify.yml). Run from the repository root.
+This path needs no model, API key or external network service. Each test creates temporary repositories or files. The tests supply controlled inputs to the model and approval boundaries.
 
 ```sh
-ruff check src tests tools
-ruff format --check src tests tools
-mypy src tools
-python tools/check_docs.py
-python tools/check_services.py
-export PYTHONPATH=src
-coverage run --source=agentic_portfolio -m tools.verify_suite
-python -m tools.check_mutations
-coverage report -m
+python3 -m unittest discover -s tests -p 'test_persistent_repair.py' -v
+python3 -m unittest discover -s tests -p 'test_candidate_lineage.py' -v
+python3 -m unittest discover -s tests -p 'test_replay.py' -v
 ```
 
-See the [coding standard](CODING_STANDARD.md) for test inventory changes and evidence review. The [coverage target](pyproject.toml) is a minimum, not a measured result. Inspect the coverage artifact for the exact commit under review.
+| Test | What to look for |
+| --- | --- |
+| [Persistent repair](tests/test_persistent_repair.py) | A wrong replacement fails validation and gets no candidate ref. A valid replacement persists while the source branch and original file stay unchanged. |
+| [Candidate lineage](tests/test_candidate_lineage.py) | Even a report with recomputed hashes cannot make the Git verifier accept a substituted parent, extra changed file or incorrect blob. |
+| [Replay](tests/test_replay.py) | Replaying the same evidence produces the same decision without running a subprocess. Tampering with the file, journal or decision must be rejected. |
+
+Read the final unittest result for each command. An individual test can intentionally print `REJECTED` while checking a negative case. An unexpected failure in the unittest summary requires investigation. The [QA guide](QA.md) covers the full suite and coverage.
+
+## Run the live demo
+
+Start a local server that implements the chat completions API and load a model that can return JSON. Use its full endpoint and exact model identifier. The URL below is an example. Supply `MODEL_TOKEN` through the environment only if required. Keep credentials out of shell history and check the [data boundary](BOUNDARIES.md) first.
+
+```sh
+export MODEL_URL='http://127.0.0.1:1234/v1/chat/completions'
+export MODEL_NAME='replace-with-your-loaded-model-id'
+python3 -m agentic_portfolio.demo
+```
+
+1. Copy the printed demo directory. It contains the original repository under `target/`.
+2. Read the baseline diagnostic. It should report that `increment(0)` returned `-1` when `1` was expected. Stop if the failure came from a missing dependency or an unrelated exception.
+3. Inspect the path, old text, new text and rationale. A valid arithmetic repair should work for unseen inputs. Reject changes that bypass checks, depend on a particular test input or introduce side effects.
+4. Press Enter to decline. To authorize the displayed edit, paste that run's `proposal_digest`. A new invocation requires a new decision.
+5. Save the final `sha256` value separately from the report. This is the digest of the **finished report**. The earlier proposal digest authorized the edit and cannot verify the report file.
+
+## Check the result
+
+Set `RUN_DIR` to the printed directory and `EXPECTED_SHA256` to the separately recorded report digest. Stay in the portfolio root.
+
+```sh
+export REPORT="$RUN_DIR/repair.json"
+export REPO="$RUN_DIR/target"
+python3 -m agentic_portfolio.repair_replay "$REPORT" \
+  --sha256 "$EXPECTED_SHA256" --journal "$REPORT.events.jsonl"
+```
+
+Read the returned `status`. A valid record of a failed attempt can replay successfully. Only proceed to Git inspection for `VERIFIED_CANDIDATE_PERSISTED`. Stop if the verifier rejects the report.
+
+```sh
+python3 -m tools.verify_candidate "$REPORT" --sha256 "$EXPECTED_SHA256" --repository "$REPO"
+```
+
+After `LINEAGE_VERIFIED`, inspect the ref and diff.
+
+```sh
+REF=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["candidate_ref"])' "$REPORT")
+git -C "$REPO" status --short
+git -C "$REPO" show --stat "$REF"
+git -C "$REPO" diff HEAD "$REF" -- arithmetic.py
+```
+
+Expect an empty working-tree status and a diff confined to the proposed edit. Keep the original repository, report and sidecar together while investigating. Temporary directories may be reclaimed by the operating system.
+
+## If the demo stops
+
+| Symptom | Next check |
+| --- | --- |
+| Missing model settings | Export both variables in the shell that runs the demo. Configuration errors can occur before a directory is created. |
+| Connection refused or invalid response | Check the server address, loaded model and response contract. The runner does not substitute a fallback answer. |
+| `DECLINED` or `AWAITING_APPROVAL` | No candidate is expected. A preview does not grant permission for a later run. |
+| `FAILED_VERIFICATION` | Compare baseline and post-edit diagnostics. Preserve the failing example and keep the validator unchanged. |
+| Missing terminal record, changed digest or ref drift | Stop. Follow the [recovery procedure](REPAIR_AGENT.md#recover-after-an-interruption) before another attempt. |

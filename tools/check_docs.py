@@ -1,16 +1,53 @@
-"""Check local links and the README's repair-only introduction."""
+"""Check tracked Markdown links, section targets and the repair introduction."""
 
 import re
+import subprocess
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
-root = Path(__file__).resolve().parents[1]
-for doc in root.glob("*.md"):
-    body = doc.read_text(encoding="utf-8")
-    if (
-        doc.name == "README.md"
-        and "catalog" in "\n".join(body.splitlines()[:120]).lower()
-    ):
-        raise SystemExit("README introduction must focus on repair")
-    for link in re.findall(r"\]\(([^ )]+)\)", body):
-        if ":" not in link and not (root / link.split("#")[0]).exists():
-            raise SystemExit(f"{doc.name} has a missing target {link}")
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def headings(body: str) -> set[str]:
+    """Return GitHub-style IDs for the simple ATX headings used here."""
+    titles = re.findall(r"^#{1,6}\s+(.+)$", body, re.MULTILINE)
+    return {re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-") for title in titles}
+
+
+def check() -> None:
+    """Resolve relative paths from the referring document, including nested guides."""
+    paths = (
+        subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
+        .decode()
+        .split("\0")
+    )
+    tracked = {(ROOT / name).resolve() for name in paths if name}
+    docs = {p: p.read_text(encoding="utf-8") for p in tracked if p.suffix == ".md"}
+    for doc, body in docs.items():
+        if (
+            doc == ROOT / "README.md"
+            and "catalog" in "\n".join(body.splitlines()[:120]).lower()
+        ):
+            raise SystemExit("README introduction must focus on repair")
+        if len(re.findall(r"^# [^\n]+", body, re.MULTILINE)) != 1:
+            raise SystemExit(f"{doc.name} needs a single document title")
+        for link in re.findall(r"\]\(([^ )]+)\)", body):
+            url = urlsplit(link)
+            if url.scheme or url.netloc:
+                continue
+            target = (doc.parent / unquote(url.path)).resolve() if url.path else doc
+            if target.is_dir() and any(target in path.parents for path in tracked):
+                target = target / "README.md"
+                if not url.fragment:
+                    continue
+            if target not in tracked or not target.is_file():
+                raise SystemExit(f"{doc.name} has a missing target {link}")
+            if url.fragment and unquote(url.fragment) not in headings(
+                docs.get(target, "")
+            ):
+                raise SystemExit(f"{doc.name} has a missing section {link}")
+    print(f"Checked {len(docs)} Markdown documents")
+
+
+if __name__ == "__main__":
+    check()

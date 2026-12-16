@@ -1,58 +1,58 @@
 # Bounded defect repair
 
-[![Verify](https://github.com/vbsamuel/agentic-systems-portfolio/actions/workflows/verify.yml/badge.svg?branch=codex%2Fflagship-readiness)](https://github.com/vbsamuel/agentic-systems-portfolio/actions/workflows/verify.yml?query=branch%3Acodex%2Fflagship-readiness)
+[![Verify](https://github.com/vbsamuel/agentic-systems-portfolio/actions/workflows/verify.yml/badge.svg)](https://github.com/vbsamuel/agentic-systems-portfolio/actions/workflows/verify.yml)
 
-A generated patch can look convincing while leaving a defect in place. What should a reviewer see before accepting it?
+A test turns green after an AI-generated edit. Did the edit fix the defect, change the test or run against stale code?
 
-This Python reference implementation asks a model for a narrow edit, shows the proposed change to an operator and reruns a developer-selected check in a disposable Git worktree. A successful run leaves a Git ref for review. Merge and deployment remain separate decisions.
+This Python project gives a reviewer a way to investigate. It reproduces a failure in a detached Git worktree, asks a model for a single-file replacement and waits for a person to approve the exact proposal. It runs the same validation command again with a fresh Python bytecode cache. If validation and scope checks pass, it saves a Git commit under a separate ref. The developer decides whether to merge.
 
 ```mermaid
-flowchart LR
-  A[Clean repository] --> B[Reproduce failure]
-  B --> C[Request proposal]
-  C --> D[Check path and text]
-  D --> E{Operator approves digest?}
-  E -->|Yes| F[Edit in worktree]
-  E -->|No| G[Stop]
-  F --> H{Validation and scope checks pass?}
-  H -->|Yes| I[Save candidate ref]
-  H -->|No| G
+flowchart TD
+  A[Clean target repository] --> B[Run the baseline in a worktree]
+  B -->|Already passes| X[Stop without a candidate]
+  B -->|Fails| C[Request and check a proposed edit]
+  C -->|Rejected| X
+  C -->|Valid| D{Reviewer approves the digest?}
+  D -->|No| X
+  D -->|Yes| E[Edit the allowed file and rerun validation]
+  E -->|Failure or scope drift| X
+  E -->|Checks pass| F[Save and read back the candidate ref]
+  F --> G[Compare Git objects with the approved edit]
 ```
 
-## Run the demo
+## Try it
 
-For authorized evaluators on Linux with Git, Python and a running local OpenAI-compatible chat server. Set `MODEL_URL` to the full chat completions URL and `MODEL_NAME` to the loaded model ID. [Setup and recovery](QUICKSTART.md).
+The [demo](src/agentic_portfolio/demo.py) creates a temporary repository where `increment(0)` returns `-1` instead of `1`. The model may edit `arithmetic.py`. The validator lives outside that allowlist.
+
+Authorized users with Git, Python and a local chat server can set `MODEL_URL` and `MODEL_NAME` as described in the [quickstart](QUICKSTART.md), then run from the repository root.
 
 ```sh
 PYTHONPATH=src python3 -m agentic_portfolio.demo
 ```
 
-Review the proposed edit before entering its digest. A missing endpoint blocks the demonstration. The sample project is synthetic. Inference requires an actual model.
+**No model available?** Run the [offline walkthrough](QUICKSTART.md#check-the-repair-controls-offline). It exercises real Git commits, worktrees and validation subprocesses using controlled proposals, including cases where the runner must refuse to save a candidate.
 
-## Evidence to inspect
+## What a reviewer can verify
 
-| Question | Check |
+| Question | Evidence and independent check |
 | --- | --- |
-| Did the original check fail and the candidate pass? | Compare the demo's baseline and validation outputs. Inspect the saved ref with Git in the demo repository. |
-| Do the controls reject invalid inputs? | Run `PYTHONPATH=src python3 -m unittest discover -s tests -v` and inspect the [tests](tests/). |
-| Did this revision pass automation? | Open the [workflow runs](https://github.com/vbsamuel/agentic-systems-portfolio/actions/workflows/verify.yml) and match the commit to `git rev-parse HEAD`. Inspect coverage and qualification artifacts. |
-| How often does the model repair defects? | No measured rate claimed. See the [evaluation method](EVALUATION.md). |
+| Did the intended assertion fail before the edit? | Read the baseline command, exit code and diagnostic output in `repair.json`. A broken environment can also produce a nonzero exit. |
+| Was the same proposal approved and applied? | [Replay the report](SERVICE_MODEL.md#verify-an-actual-run) using the original file digest. Check the input and approval bindings. |
+| What actually changed in Git? | [Reconstruct the candidate](tools/verify_candidate.py) from the original blob and approved replacement. Compare it with the commit, tree, file mode and ref. |
+| Would the tests catch a weakened rule? | Follow the [QA guide](QA.md) to run negative tests and deliberate changes to approval and edit checks. |
+| How often does the model fix a defect? | The [evaluation protocol](EVALUATION.md) separates repair outcomes, regressions and a contradictory case. CI alone supplies no live-model success rate. |
 
-## Boundary
+## Where the guarantees end
 
-Worktree isolation keeps ordinary edits out of the source checkout. The subprocess still runs under the operator's account. Use a disposable environment without credentials and review the validation command and tests. A passing check establishes only what that check exercises. [Threats and residual risks](BOUNDARIES.md).
+The worktree shares Git metadata and the validator runs with the operator's privileges. Use a disposable environment without sensitive data. A passing test can miss a regression. A matching digest can identify the reviewed content without proving who reviewed it. See the [trust boundaries](BOUNDARIES.md).
 
-## Architecture
+## Read the implementation
 
-[Service map and decision flow](SERVICE_MODEL.md) | [Contracts](contracts/README.md) | [Engineering rules](CODING_STANDARD.md)
-
-- [Demo](src/agentic_portfolio/demo.py) creates the sample repository.
-- [Repair runner](src/agentic_portfolio/repair_agent.py) coordinates proposal validation, operator review, Git and subprocesses. [Repair details](REPAIR_AGENT.md).
-- [Event journal](src/agentic_portfolio/event_journal.py), [approval grants](src/agentic_portfolio/approval_grants.py) and [release policy](src/agentic_portfolio/release_gate.py) are separate controls. A candidate ref alone grants no release authority.
-- [Workbench](src/agentic_portfolio/workbench.py) presents recorded evidence for operator inspection.
+- [Repair API](REPAIR_AGENT.md) covers the input contract, proposal format, exit behavior and recovery.
+- [Execution model](SERVICE_MODEL.md) traces decisions, state changes, resource measurements and evidence through the [service contracts](contracts/README.md).
+- [Replay benchmark](BENCHMARK.md) measures the cost of checking retained evidence.
+- [Additional workflows](APPENDIX.md) describe separate examples of controlled external effects.
 
 ## License
 
-**Commercial use requires a paid license.** This repository is publicly viewable for evaluation. Except where applicable law permits otherwise, you need prior written authorization to run, modify, host or redistribute this software. For internal business use, customer deployments, hosted services or product integration, contact [vbsamuel](https://github.com/vbsamuel) to negotiate a paid commercial agreement before use. Please describe the intended deployment and organization without sharing confidential information. See [LICENSE](LICENSE). [Provenance](PROVENANCE.md).
-
-[Appendix workflows and historical records](APPENDIX.md)
+**Commercial use requires a paid license.** The repository is publicly viewable for evaluation. See the [license](LICENSE) for use restrictions and contact the [owner](https://github.com/vbsamuel) for permission. [Software and evidence provenance](PROVENANCE.md) explains what accompanies the code and how to interpret a run.
