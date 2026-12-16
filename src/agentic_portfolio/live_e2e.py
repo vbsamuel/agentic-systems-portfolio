@@ -216,12 +216,14 @@ def execute(config, output):
             ),
         )
     else:
+        if policy["catalog_writeback"]:
+            raise ValueError("publication requires signed model-governed review")
         catalog_result = step(
             "catalog_live_http_reconcile_and_verify",
             lambda: synchronize(
                 Endpoint(**catalog["authoritative"]),
                 Endpoint(**catalog["published"]),
-                writeback=policy["catalog_writeback"],
+                writeback=False,
             ),
         )
     record["catalog"] = catalog_result

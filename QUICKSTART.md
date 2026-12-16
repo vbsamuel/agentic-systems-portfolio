@@ -25,3 +25,18 @@ Inspect the reported baseline, path, replacement and rationale. Decline unexpect
 - **What does this add to a patch review?** A diff shows changed lines. The runner also constrains where the edit occurs and records the outcome of executing the selected check. Reviewers still judge intent, test adequacy and release risk.
 
 See [repair details](REPAIR_AGENT.md) and [boundaries](BOUNDARIES.md).
+
+## Reproduce quality checks
+
+Use the Python and tool versions in the [workflow](.github/workflows/verify.yml). Run from the repository root.
+
+```sh
+ruff check src tests
+ruff format --check src tests
+mypy src
+python tools/check_docs.py
+PYTHONPATH=src coverage run --source=agentic_portfolio -m unittest discover -s tests -v
+coverage report -m
+```
+
+The [coverage target](pyproject.toml) is a minimum, not a measured result. Inspect the coverage artifact for the exact commit under review.

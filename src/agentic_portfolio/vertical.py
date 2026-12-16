@@ -6,11 +6,13 @@ a customer deployment. No remote Git push or external publishing system used.
 """
 
 import argparse
-import fcntl
 import json
 import secrets
 import subprocess
+import sys
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from .live_e2e import execute
@@ -27,21 +29,33 @@ def git(cwd, *args):
     ).stdout.strip()
 
 
+@contextmanager
+def operator_lock(lock_path: Path) -> Iterator[None]:
+    """Acquire an exclusive nonblocking process lock until the file closes."""
+    with lock_path.open("a+b") as guard:
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                guard.seek(0)
+                msvcrt.locking(guard.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(guard.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except (BlockingIOError, PermissionError) as exc:
+            raise RuntimeError(
+                "another operator execution holds this run lock"
+            ) from exc
+        yield
+
+
 def run(configuration, output):
     """Prevent concurrent operators from mutating the same run and report."""
     lock_path = Path(output).with_suffix(".operator.lock")
     lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with lock_path.open("a+") as guard:
-        try:
-            fcntl.flock(guard.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
-            raise RuntimeError(
-                "another operator execution holds this run lock"
-            ) from exc
-        try:
-            return _run(configuration, output)
-        finally:
-            fcntl.flock(guard.fileno(), fcntl.LOCK_UN)
+    with operator_lock(lock_path):
+        return _run(configuration, output)
 
 
 def _run(configuration, output):
