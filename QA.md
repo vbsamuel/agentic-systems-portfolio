@@ -21,6 +21,7 @@ python tools/check_docs.py
 python tools/check_services.py
 python -m tools.verify_suite --list | diff -u tests/required.txt -
 PYTHONWARNINGS=error coverage run --source=agentic_portfolio -m tools.verify_suite
+python -m tools.verify_workflows --artifacts artifacts > artifacts/workflows.json
 python -m tools.check_mutations
 coverage xml -o artifacts/coverage.xml
 coverage report -m | tee artifacts/coverage.txt
@@ -59,6 +60,7 @@ Download `qualification-<sha>` and `dependency-inventory-<sha>` from the same wo
 | --- | --- |
 | `plan.json` | Compare `revision` and `tree` with Git, then inspect runtime, interpreter digest and input hashes. Compare both ID lists with the [required inventory](tests/required.txt). |
 | `outcomes.json` | Match `plan_sha256` against the exact plan bytes. Require `unchanged`, `suite_passed`, each required ID exactly once in `passed`, matching execution count and empty failures, errors, skipped, expected_failures and unexpected_successes lists. |
+| `workflows.json` | Match the plan and outcomes digests and review the exact passing IDs per [operator workflow](docs/WORKFLOWS.md). Repeat the check at the original Git revision. The report covers automated controls only. |
 | `mutations.json` | Require both probe IDs, distinct original and mutant hashes per probe, the expected test ID, diagnostic digest and `killed` for each. |
 | `coverage.txt`, `coverage.xml` | Inspect package paths and missing statements. [The configured threshold](pyproject.toml) requires 100% measured line coverage. The workflow measures the package under the suite runner. It does not measure every branch, tool, scenario or later qualification step. |
 | `qualification.json` | Inspect each `stage_results` observation and its `accepted` value. Reconcile workflow counts with the top-level `passed`. [Qualification](src/agentic_portfolio/qualification.py) exercises local Git and CSV behavior. Expected rejection of a bad operation can be an accepted stage. |

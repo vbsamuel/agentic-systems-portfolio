@@ -20,6 +20,8 @@ flowchart TD
   F --> G[Compare Git objects with the approved edit]
 ```
 
+Use the [operator workflow guide](docs/WORKFLOWS.md) to select a use case, run its controls and decide what evidence would justify accepting the result.
+
 ## Try it
 
 The [demo](src/agentic_portfolio/demo.py) creates a temporary repository where `increment(0)` returns `-1` instead of `1`. The model may edit `arithmetic.py`. The validator lives outside that allowlist.
