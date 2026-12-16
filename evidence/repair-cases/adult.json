@@ -1,0 +1,1 @@
+{"source":"def calculate(x):\n    return x > 18\n","defect":[18,true],"control":[17,false]}

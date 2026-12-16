@@ -14,3 +14,11 @@ __pycache__/
 /artifacts/integrated-run.json
 /artifacts/qualification.json
 /artifacts/two-model-review.json
+.coverage
+/artifacts/plan.json
+/artifacts/outcomes.json
+/artifacts/mutations.json
+/artifacts/coverage.xml
+/artifacts/coverage.txt
+/artifacts/repair-execution.json
+/artifacts/repair-execution.json.events.jsonl

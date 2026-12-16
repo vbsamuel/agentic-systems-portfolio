@@ -1,91 +1,37 @@
-# Unified live execution — two agents, one evidenced outcome
+# Coordinating repair and publication
 
-Use the [live coordinator](src/agentic_portfolio/live_e2e.py), **not**
-`integrated_run.py`, for the actual defect-to-Git candidate and
-catalog-to-published-update journey.
+The [coordinator](src/agentic_portfolio/live_e2e.py) runs the engineering check first. A verified Git candidate lets the workflow proceed to product comparison. Only a separate authorization can permit a write to the publishing endpoint. If that write fails, the Git ref remains available for inspection.
 
-## Execution
+Use the [local operator procedure](OPERATOR_RELEASE.md) to exercise the workflow with a disposable service. Use [diagnostics](INTEGRATED_RUN.md) for investigation without publication.
 
-1. Require config and explicit worktree/publishing permissions.
-2. Reproduce an actual failing test in a detached Git worktree.
-3. Send the actual failure and allowlisted source to the configured live LLM.
-4. Parse and precondition-check a model-authored patch.
-5. Apply it in that worktree, rerun tests, preserve a Git commit and ref.
-6. Fetch an actual catalog and published channel over HTTP(S).
-7. Reconcile observed fields; conditionally update the channel using its ETag.
-8. Independently fetch again and re-evaluate all discrepancies.
-9. Emit a single JSON record with run ID, both outcomes and stage timings.
-10. Fail closed: failed engineering repair prevents catalog writeback.
+## Trace a run
 
-This is **sequential coordination**, not an atomic transaction across Git
-and a publishing API. A catalog error does not roll back a persisted Git
-candidate. Crash-safe automatic resume, signed approval binding, and
-authenticated human identity remain release blockers.
+For an output named `run.json`, the coordinator uses companion files in the same directory. Preserve the directory and original repository when investigating a failure.
 
-## Runtime configuration
+| Location | Question it answers | Limitation |
+| --- | --- | --- |
+| `run.json` | Which stage finished, what did it return and which operation is blocked? | A snapshot can lag a committed operation. Check its run ID and journal. |
+| `run.events.sqlite3` | Which events and parent relationships were recorded in order? | A matching hash chain alone cannot exclude replacement of the entire file. |
+| `run.effects.sqlite3` | Was a publication intent prepared, verified or left uncertain? | Created on the publication path. An intent alone cannot establish what the server committed. |
+| Target repository | Does the saved candidate ref still point to the recorded commit? | The ref establishes availability. Inspect the commit and diff to assess its contents. |
 
-Create a JSON config outside the Git repository. All provider addresses,
-model IDs, source paths, test commands, authorization and Git author
-identity are externally configured:
+The repair attempt has its own identity inside `engineering`. Use the outer run ID to correlate publication authorization and the journal. Use the nested proposal digest for the engineering edit. Neither is interchangeable with the decision digest used for signing.
 
-```json
-{
-  "model_endpoint": {
-    "url": "http://127.0.0.1:1234/v1/chat/completions",
-    "token": "local-development-only",
-    "model": "deepseek/deepseek-r1-0528-qwen3-8b",
-    "timeout_seconds": 180,
-    "max_response_bytes": 100000,
-    "system_prompt": "Return JSON source corrections grounded in observed test failures."
-  },
-  "engineering": {
-    "repository": "/absolute/path/to/real/failing/git/project",
-    "allowed_files": ["relative/path/of/defective_source.py"],
-    "validation_command": ["python3", "-m", "unittest", "discover", "-s", "tests"],
-    "timeout_seconds": 120,
-    "commit_identity": {
-      "name": "Engineering Agent",
-      "email": "agent@example.invalid"
-    }
-  },
-  "catalog": {
-    "authoritative": {
-      "url": "https://actual-catalog-service/api/products",
-      "token": "REPLACE_WITH_AUTHORIZED_SECRET",
-      "timeout_seconds": 10
-    },
-    "published": {
-      "url": "https://actual-publishing-service/api/products",
-      "token": "REPLACE_WITH_AUTHORIZED_SECRET",
-      "timeout_seconds": 10
-    }
-  },
-  "approvals": {
-    "engineering_worktree_mutation": false,
-    "catalog_writeback": false
-  }
-}
+## Diagnose a blocked run
+
+- **`BLOCKED_ENGINEERING`** means the repair did not return a persisted candidate. Inspect the nested status and validation output before investigating downstream systems.
+- **`BLOCKED_CATALOG`** can mean a legitimate decision awaits review. It can also mean escalation, a source change or an unverified effect. Inspect the [decision and effect states](CATALOG_AGENT.md) before taking any action.
+- **`FAILED`** means the command encountered an exception. Identify the last confirmed event and check the external state. An exception is insufficient evidence that nothing changed.
+- **`PASS`** describes the configured run. A read-only comparison of already matching data can pass without a write. To claim a correction, inspect the write or recovery evidence and subsequent readback.
+
+## Resume without repeating the repair
+
+When resuming an existing report, the coordinator compares the target HEAD, clean status and candidate ref to the saved values. It replays the nested repair, checks the original integrity value against the journal and compares the runtime, target path, allowlist, validation arguments and timeout. A changed interpreter or package can invalidate reuse even when the ref survives.
+
+Check that the original report exists before invoking a resume path. The coordinator can start a fresh attempt if the output is absent. Never recreate a lost authorization from a screenshot or an isolated status field.
+
+**Reproduce the boundaries** with these tests from a clean checkout. The first exercises real Git and local HTTP effects with controlled model and review inputs. The others challenge reuse and recovery after an uncertain write.
+
+```sh
+PYTHONPATH=src:tests python3 -m unittest -v test_vertical test_resume test_effect_recovery_vertical
 ```
-
-Paths, catalog endpoints and tokens in this sample are **examples only**.
-There is intentionally no manufactured service, generated default product,
-or mock LLM fallback.
-
-```bash
-cd ~/agentic-systems-portfolio
-PYTHONPATH=src python3 -m unittest discover -s tests -v
-PYTHONPATH=src python3 -m agentic_portfolio.live_e2e \
-  --config /actual/private/runtime.json \
-  --output artifacts/live-e2e.json
-```
-
-The new coordinator tests mock its boundaries to verify control flow.
-The separate repair integration test operates real Git objects and the HTTP
-test operates a real loopback HTTP server. Neither establishes a live
-end-to-end run of **both** external systems; that must still be executed
-in the operator's WSL environment with a real failing repository and
-authorized publishing service.
-
-**Release claim:** not qualified until actual observed E2E results, crash
-recovery, meaningful tool and agent instrumentation, and independent
-production assessment are supplied.

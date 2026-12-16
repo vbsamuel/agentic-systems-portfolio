@@ -1,61 +1,12 @@
-# Integrated two-agent run
+# Integrated diagnostics
 
-One command invokes **two real configured model calls** in sequence and records the
-engineering and catalog evidence in one output artifact. Unlike the previous
-qualification harness, this runner does not generate a fixture, manufacture a
-model response, or silently fall back to a mock. It requires your real Git
-working tree, a reachable OpenAI-compatible inference API and live
-authenticated JSON catalog/channel endpoints.
+The `agentic_portfolio.integrated_run` command asks a configured model to investigate validation output and observed product differences. It reads the channel again to check the observation. It cannot publish. Setting `approved_actions.catalog_writeback` to true raises an error before execution. Use the [signed workflow](OPERATOR_RELEASE.md) for publication and the [bounded repair runner](REPAIR_AGENT.md) for edits.
 
-**Current design boundary:** Both model calls are investigation agents that
-produce recommendations. The code does **not** yet allow a model to author/apply
-an engineering patch. The catalog mutation is deterministic, guarded by a
-versioned channel API, and authorized by operator configuration rather than
-being arbitrarily authored by the model. This does not yet qualify the
-requested fully autonomous defect-to-fix outcome.
+Configure an authorized private file with the model endpoint, engineering repository, validation argv and timeout, authenticated authoritative and published endpoints, and the engineering validation permission. If `MODEL_ROUTER` points to a [deployment policy](docs/MODEL_ROUTING.md), that policy determines the model route for both diagnostic tasks. The validation command runs under the caller's account. A read-only channel policy cannot contain its effects on the host. Keep credentials and reports outside version control.
 
-The current integrated runner also does not itself implement an external,
-cryptographically bound approval mechanism, restart-safe orchestration, or
-independent model-result scoring. Do not claim these capabilities.
-
-## Inputs
-
-Supply one JSON configuration file at runtime with these keys:
-
-- `model_endpoint`: `url`, `token`, `model`, `timeout_seconds`,
-  `max_response_bytes`, `system_prompt`
-- `engineering`: `repository`, `validation_command` (JSON array of
-  executable argv), `timeout_seconds`
-- `catalog.authoritative` and `catalog.published`: `url`, `token`,
-  `timeout_seconds`. The authoritative and published GET routes return
-  JSON arrays of products. The publishing route supports versioned PUT.
-- `approved_actions`: `engineering_validation` and `catalog_writeback`
-  booleans. These are operator-controlled experimental permissions, **not**
-  production-grade approvals.
-
-Do not commit bearer tokens. Populate your configuration outside the repo,
-restrict permissions, and do not enable catalog writeback against a real
-production channel before integrating authenticated approval enforcement.
-
-## Execute
-
-```bash
-cd ~/agentic-systems-portfolio
+```sh
 PYTHONPATH=src python3 -m agentic_portfolio.integrated_run \
-  --config /secure/path/to/runtime.json \
-  --output artifacts/integrated-run.json
+  --config "$PRIVATE_CONFIG" --output artifacts/integrated-run.json
 ```
 
-The final artifact includes model response digests, source revision, observed
-reproduction exit code, initial and final catalog findings, endpoint response
-digests and timing, and per-stage measurements. A blocked outcome is expected
-when tests fail, writeback is not authorized, or the observed content remains
-incorrect.
-
-## Criteria for future full release
-
-Require model-selected tool calls, actual agent-generated code patching in an
-isolated checkout, separate source/validation actor authority, persist/resume
-after process termination, real human identity approvals, complete traces for
-failure paths, and validated customer/operator impact. Keep the 18-gate
-release decision **BLOCKED** until these capabilities are independently proven.
+A clean validation and matching observations describe this run only. No new release or customer deployment is authorized.

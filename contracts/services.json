@@ -1,0 +1,1393 @@
+{
+  "modules": {
+    "__init__": {
+      "owner": "agentic_portfolio.__init__",
+      "entry": "import",
+      "job": "Expose the portfolio package",
+      "ingress": "Python import",
+      "transition": "Resolve the package namespace",
+      "exit": "Imported module",
+      "mutation": "No workflow starts",
+      "observation": "Package docstring",
+      "recovery": "Resolve import errors before use",
+      "external": [],
+      "tests": [
+        "test_services.py"
+      ],
+      "imports": [],
+      "libraries": [],
+      "surface": [],
+      "cli": false
+    },
+    "approval_grants": {
+      "owner": "agentic_portfolio.approval_grants",
+      "entry": "verify",
+      "job": "Authenticate a scoped local approval",
+      "ingress": "Secret, grant and expected identity",
+      "transition": "Check signature, expiry and scope against the review",
+      "exit": "Verification result or rejection",
+      "mutation": "No durable write",
+      "observation": "Verification result and signed fields",
+      "recovery": "Require fresh review on mismatch",
+      "external": [],
+      "tests": [
+        "test_approval_grants.py"
+      ],
+      "imports": [
+        "event_journal"
+      ],
+      "libraries": [
+        "hashlib",
+        "hmac",
+        "time",
+        "typing"
+      ],
+      "surface": [
+        "grant_message",
+        "issue",
+        "verify"
+      ],
+      "cli": false
+    },
+    "approve": {
+      "owner": "agentic_portfolio.approve",
+      "entry": "main",
+      "job": "Issue a local publication grant",
+      "ingress": "Review JSON, operator confirmation and secret",
+      "transition": "Require a pending correction and bounded lifetime",
+      "exit": "Grant file and receipt",
+      "mutation": "Create a private grant file",
+      "observation": "Run identity and expiry",
+      "recovery": "Do not overwrite a prior grant",
+      "external": [],
+      "tests": [
+        "test_extra_demo.py"
+      ],
+      "imports": [
+        "approval_grants"
+      ],
+      "libraries": [
+        "argparse",
+        "json",
+        "os",
+        "pathlib",
+        "time"
+      ],
+      "surface": [
+        "main"
+      ],
+      "cli": true
+    },
+    "catalog": {
+      "owner": "agentic_portfolio.catalog",
+      "entry": "report",
+      "job": "Compare authoritative and published records",
+      "ingress": "Two product lists",
+      "transition": "Index identities and compare fields or reject ambiguity",
+      "exit": "Discrepancies and review status",
+      "mutation": "No writes",
+      "observation": "Field severity and old values",
+      "recovery": "Resolve ambiguous identities before comparison",
+      "external": [],
+      "tests": [
+        "test_systems.py"
+      ],
+      "imports": [],
+      "libraries": [
+        "dataclasses",
+        "decimal",
+        "typing"
+      ],
+      "surface": [
+        "Finding",
+        "reconcile",
+        "report"
+      ],
+      "cli": false
+    },
+    "catalog_agent": {
+      "owner": "agentic_portfolio.catalog_agent",
+      "entry": "model_governed_reconcile",
+      "job": "Govern catalog correction",
+      "ingress": "Endpoint settings, authority policy and optional frozen decision",
+      "transition": "Reconcile, decide, check authorization and inspect any prior intent before publishing",
+      "exit": "Disposition with decision and readback",
+      "mutation": "Can request model inference and conditional HTTP mutation and record effect state",
+      "observation": "Decision digest and effect outcome",
+      "recovery": "Read back uncertain writes before any retry",
+      "external": [],
+      "tests": [
+        "test_effect_recovery_vertical.py",
+        "test_catalog_agent.py"
+      ],
+      "imports": [
+        "approval_grants",
+        "catalog",
+        "effect_ledger",
+        "http_integration",
+        "integrated_run",
+        "model_router",
+        "ssh_approval"
+      ],
+      "libraries": [
+        "hashlib",
+        "json",
+        "pathlib",
+        "typing"
+      ],
+      "surface": [
+        "decide",
+        "model_governed_reconcile"
+      ],
+      "cli": false
+    },
+    "catalog_cli": {
+      "owner": "agentic_portfolio.catalog_cli",
+      "entry": "main",
+      "job": "Run a configured catalog decision",
+      "ingress": "Config and optional approval digest",
+      "transition": "Request reconciliation and classify returned status",
+      "exit": "Result or failure JSON and exit status",
+      "mutation": "Write report and request downstream operations",
+      "observation": "Decision digest or exception type",
+      "recovery": "Inspect report and publication target before retry",
+      "external": [],
+      "tests": [
+        "test_publication_controls.py"
+      ],
+      "imports": [
+        "catalog_agent",
+        "http_integration",
+        "live_e2e"
+      ],
+      "libraries": [
+        "argparse",
+        "json",
+        "pathlib",
+        "sys"
+      ],
+      "surface": [
+        "main"
+      ],
+      "cli": true
+    },
+    "catalog_flow": {
+      "owner": "agentic_portfolio.catalog_flow",
+      "entry": "Cases.ingest",
+      "job": "Track CSV discrepancies",
+      "ingress": "CSV paths and SQLite registry",
+      "transition": "Fingerprint findings and admit closure only after review and fresh comparison",
+      "exit": "Open count or closure result",
+      "mutation": "Insert or resolve persistent cases",
+      "observation": "Fingerprint, reviewer and note",
+      "recovery": "Reopen registry and inspect unresolved rows",
+      "external": [
+        "sqlite"
+      ],
+      "tests": [
+        "test_flows.py"
+      ],
+      "imports": [
+        "catalog"
+      ],
+      "libraries": [
+        "csv",
+        "hashlib",
+        "json",
+        "pathlib",
+        "sqlite3",
+        "typing"
+      ],
+      "surface": [
+        "Cases",
+        "Cases.ingest",
+        "Cases.resolve",
+        "csv_records"
+      ],
+      "cli": false
+    },
+    "causal_graph": {
+      "owner": "agentic_portfolio.causal_graph",
+      "entry": "native_graph",
+      "job": "Build a run graph",
+      "ingress": "Ordered events or historical report",
+      "transition": "Check identity and parent ordering, distinguishing inferred links",
+      "exit": "Nodes with edge semantics",
+      "mutation": "No writes",
+      "observation": "Node identifiers and edge types",
+      "recovery": "Reject broken lineage and inspect original events",
+      "external": [],
+      "tests": [
+        "test_causal_graph.py"
+      ],
+      "imports": [],
+      "libraries": [
+        "collections.abc",
+        "hashlib",
+        "typing"
+      ],
+      "surface": [
+        "native_graph",
+        "normalize",
+        "verify"
+      ],
+      "cli": false
+    },
+    "demo": {
+      "owner": "agentic_portfolio.demo",
+      "entry": "main",
+      "job": "Prepare a local arithmetic repair run",
+      "ingress": "Endpoint configuration and interactive approval",
+      "transition": "Check model settings then initialize defect and delegate repair",
+      "exit": "Process result with run directory",
+      "mutation": "Create local Git repository and request repair",
+      "observation": "CLI diagnostics and repair report",
+      "recovery": "Keep failed run for inspection and use a fresh directory",
+      "external": [],
+      "tests": [
+        "test_demo.py"
+      ],
+      "imports": [
+        "model_router",
+        "repair_agent"
+      ],
+      "libraries": [
+        "os",
+        "pathlib",
+        "sys",
+        "tempfile"
+      ],
+      "surface": [
+        "endpoint",
+        "main"
+      ],
+      "cli": true
+    },
+    "effect_ledger": {
+      "owner": "agentic_portfolio.effect_ledger",
+      "entry": "EffectLedger.prepare",
+      "job": "Track publication intent",
+      "ingress": "Run identity, proposal and expected publication state",
+      "transition": "Persist intent then reconcile observed records with intended values",
+      "exit": "Effect record or reconciliation decision",
+      "mutation": "SQLite transaction on intent and outcome",
+      "observation": "Operation identity and durable state",
+      "recovery": "Read target and ledger before repeating a write",
+      "external": [
+        "sqlite"
+      ],
+      "tests": [
+        "test_effect_ledger.py"
+      ],
+      "imports": [
+        "catalog",
+        "event_journal"
+      ],
+      "libraries": [
+        "collections.abc",
+        "contextlib",
+        "json",
+        "pathlib",
+        "sqlite3",
+        "typing"
+      ],
+      "surface": [
+        "EffectLedger",
+        "EffectLedger.db",
+        "EffectLedger.get",
+        "EffectLedger.outcome",
+        "EffectLedger.prepare",
+        "EffectLedger.reconcile"
+      ],
+      "cli": false
+    },
+    "engineering_flow": {
+      "owner": "agentic_portfolio.engineering_flow",
+      "entry": "verify_change",
+      "job": "Check a queued candidate revision",
+      "ingress": "Queue, repository, revisions, test argv and timeout",
+      "transition": "Claim matching revision, execute checks and compare HEAD again",
+      "exit": "Verification record",
+      "mutation": "Queue state transitions and test subprocess effects",
+      "observation": "Job ID, bounded output and exit code",
+      "recovery": "Inspect stale claims and revision before retry",
+      "external": [
+        "git",
+        "validator"
+      ],
+      "tests": [
+        "test_flows.py"
+      ],
+      "imports": [
+        "orchestrator"
+      ],
+      "libraries": [
+        "dataclasses",
+        "pathlib",
+        "subprocess"
+      ],
+      "surface": [
+        "Verification",
+        "git_revision",
+        "verify_change"
+      ],
+      "cli": false
+    },
+    "evaluate": {
+      "owner": "agentic_portfolio.evaluate",
+      "entry": "run",
+      "job": "Collect repair evaluation evidence",
+      "ingress": "Defect specifications and endpoint configuration",
+      "transition": "Prepare repositories and collect per-case outcomes for recomputation",
+      "exit": "Case reports and calculated metrics",
+      "mutation": "Write synthetic repositories and raw observations",
+      "observation": "Case identity and elapsed time",
+      "recovery": "Keep incomplete observations separate from fresh runs",
+      "external": [],
+      "tests": [
+        "test_evaluate.py"
+      ],
+      "imports": [
+        "demo",
+        "repair_agent"
+      ],
+      "libraries": [
+        "argparse",
+        "hashlib",
+        "json",
+        "pathlib",
+        "subprocess",
+        "sys",
+        "time",
+        "typing"
+      ],
+      "surface": [
+        "main",
+        "metrics",
+        "observations",
+        "prepare",
+        "run"
+      ],
+      "cli": true
+    },
+    "event_journal": {
+      "owner": "agentic_portfolio.event_journal",
+      "entry": "EventJournal.append",
+      "job": "Record causal run history",
+      "ingress": "Run ID, event kind, payload and parent",
+      "transition": "Link to prior hash under transaction and verify on read",
+      "exit": "Event ID and digest or integrity error",
+      "mutation": "Append SQLite events",
+      "observation": "Sequence, parent, time and chain head",
+      "recovery": "Compare against independently retained head before trust",
+      "external": [
+        "sqlite"
+      ],
+      "tests": [
+        "test_event_journal.py",
+        "test_evidence_integrity.py"
+      ],
+      "imports": [],
+      "libraries": [
+        "collections.abc",
+        "contextlib",
+        "hashlib",
+        "json",
+        "pathlib",
+        "sqlite3",
+        "time",
+        "typing",
+        "uuid"
+      ],
+      "surface": [
+        "EventJournal",
+        "EventJournal.append",
+        "EventJournal.connect",
+        "EventJournal.read",
+        "EventJournal.verified_read",
+        "EventJournal.verify",
+        "canonical"
+      ],
+      "cli": false
+    },
+    "export_qualification": {
+      "owner": "agentic_portfolio.export_qualification",
+      "entry": "collect",
+      "job": "Qualify a local evidence export",
+      "ingress": "Report, signer policy and supporting artifacts",
+      "transition": "Check journal, candidate, reviewer and publication evidence",
+      "exit": "Qualified evidence or rejection",
+      "mutation": "Read Git and ledgers and write requested export",
+      "observation": "Run ID and qualification findings",
+      "recovery": "Preserve originals and investigate missing evidence",
+      "external": [
+        "git"
+      ],
+      "tests": [
+        "test_positive_qualification_export.py"
+      ],
+      "imports": [
+        "effect_ledger",
+        "event_journal",
+        "live_e2e",
+        "ssh_approval"
+      ],
+      "libraries": [
+        "argparse",
+        "hashlib",
+        "json",
+        "pathlib",
+        "subprocess",
+        "typing"
+      ],
+      "surface": [
+        "collect",
+        "main"
+      ],
+      "cli": true
+    },
+    "external_conformance": {
+      "owner": "agentic_portfolio.external_conformance",
+      "entry": "probe",
+      "job": "Inspect a configured external channel",
+      "ingress": "Endpoint configuration",
+      "transition": "Fetch both collections and check their shapes and consistency",
+      "exit": "Probe report",
+      "mutation": "Request HTTP reads and write CLI report",
+      "observation": "Conformance findings and observed responses",
+      "recovery": "Retry reads only after endpoint review",
+      "external": [],
+      "tests": [
+        "test_external_conformance.py"
+      ],
+      "imports": [
+        "catalog",
+        "http_integration",
+        "live_e2e"
+      ],
+      "libraries": [
+        "argparse",
+        "json",
+        "pathlib",
+        "typing",
+        "urllib.parse"
+      ],
+      "surface": [
+        "main",
+        "probe"
+      ],
+      "cli": true
+    },
+    "finish": {
+      "owner": "agentic_portfolio.finish",
+      "entry": "close",
+      "job": "Resume an explicitly confirmed review",
+      "ingress": "Private runtime, review and reviewer",
+      "transition": "Bind approval to frozen decision before continuation",
+      "exit": "Updated local vertical result",
+      "mutation": "Can sign approval and trigger publication",
+      "observation": "Original run and decision digest",
+      "recovery": "Check effects and signature before resuming",
+      "external": [],
+      "tests": [
+        "test_finish_operator.py"
+      ],
+      "imports": [
+        "approval_grants",
+        "ssh_approval",
+        "vertical"
+      ],
+      "libraries": [
+        "argparse",
+        "json",
+        "os",
+        "pathlib",
+        "time",
+        "typing"
+      ],
+      "surface": [
+        "close",
+        "main"
+      ],
+      "cli": true
+    },
+    "http_integration": {
+      "owner": "agentic_portfolio.http_integration",
+      "entry": "call",
+      "job": "Transport catalog operations",
+      "ingress": "Endpoint, method, payload and preconditions",
+      "transition": "Issue bounded HTTP request and check response",
+      "exit": "Response metadata and decoded content",
+      "mutation": "Can change published products and emit spans",
+      "observation": "HTTP status and recorded call spans",
+      "recovery": "Read authoritative target after uncertain response",
+      "external": [
+        "catalog_http"
+      ],
+      "tests": [
+        "test_http_integration.py"
+      ],
+      "imports": [
+        "catalog",
+        "trace_spans"
+      ],
+      "libraries": [
+        "dataclasses",
+        "hashlib",
+        "http.client",
+        "json",
+        "time",
+        "typing",
+        "urllib.error",
+        "urllib.parse",
+        "urllib.request"
+      ],
+      "surface": [
+        "Endpoint",
+        "RejectRedirect",
+        "RejectRedirect.redirect_request",
+        "call",
+        "synchronize"
+      ],
+      "cli": false
+    },
+    "integrated_run": {
+      "owner": "agentic_portfolio.integrated_run",
+      "entry": "execute",
+      "job": "Coordinate configured model and validation calls",
+      "ingress": "Engineering, model and channel configuration",
+      "transition": "Reject write requests first, diagnose, then observe the channel again",
+      "exit": "Stage results and CLI report",
+      "mutation": "Run configured validation and model requests, read channel data, save diagnostics",
+      "observation": "Stage observations and tool spans",
+      "recovery": "Inspect subprocess and channel state before repeat",
+      "external": [
+        "validator"
+      ],
+      "tests": [
+        "test_extra_demo.py",
+        "test_native_spans.py"
+      ],
+      "imports": [
+        "catalog",
+        "engineering_flow",
+        "http_integration",
+        "model_adapter",
+        "model_router",
+        "trace_spans"
+      ],
+      "libraries": [
+        "argparse",
+        "collections.abc",
+        "datetime",
+        "hashlib",
+        "json",
+        "pathlib",
+        "subprocess",
+        "sys",
+        "time",
+        "typing",
+        "uuid"
+      ],
+      "surface": [
+        "execute",
+        "invoke_model",
+        "main",
+        "run_command",
+        "stage"
+      ],
+      "cli": true
+    },
+    "learning": {
+      "owner": "agentic_portfolio.learning",
+      "entry": "scores",
+      "job": "Estimate task rewards",
+      "ingress": "Verified binary outcomes and deployment digests",
+      "transition": "Accumulate Bernoulli observations and evaluate withheld outcomes",
+      "exit": "Posterior means and Brier losses",
+      "mutation": "None",
+      "observation": "Counts by deployment",
+      "recovery": "Reject duplicate or malformed observations",
+      "tests": [
+        "test_learning.py"
+      ],
+      "external": [],
+      "imports": [],
+      "libraries": [
+        "math",
+        "re",
+        "typing"
+      ],
+      "surface": [
+        "held_out",
+        "scores"
+      ],
+      "cli": false
+    },
+    "live_e2e": {
+      "owner": "agentic_portfolio.live_e2e",
+      "entry": "execute",
+      "job": "Coordinate journaled repair and publication",
+      "ingress": "Config, approval flags and report location",
+      "transition": "Execute or resume engineering then evaluate catalog authority",
+      "exit": "Atomic run snapshot and outcome",
+      "mutation": "Persist events, candidate and optional publication",
+      "observation": "Run ID, stage sequence and journal",
+      "recovery": "Replay the original digest-bound repair against the journal and Git before resume. Reconcile interrupted external effects before retry.",
+      "external": [
+        "git"
+      ],
+      "tests": [
+        "test_live_e2e.py",
+        "test_resume.py"
+      ],
+      "imports": [
+        "catalog_agent",
+        "event_journal",
+        "http_integration",
+        "repair_agent",
+        "repair_replay",
+        "trace_spans"
+      ],
+      "libraries": [
+        "argparse",
+        "collections.abc",
+        "datetime",
+        "json",
+        "os",
+        "pathlib",
+        "subprocess",
+        "sys",
+        "time",
+        "typing",
+        "uuid"
+      ],
+      "surface": [
+        "atomic_json",
+        "execute",
+        "main"
+      ],
+      "cli": true
+    },
+    "live_monitor": {
+      "owner": "agentic_portfolio.live_monitor",
+      "entry": "create_server",
+      "job": "Serve local evidence snapshots",
+      "ingress": "Report path, loopback address and poll interval",
+      "transition": "Validate binding and select GET response after evidence checks",
+      "exit": "HTTP JSON or HTML response",
+      "mutation": "Bind local socket and read evidence",
+      "observation": "Digest header and HTTP errors",
+      "recovery": "Stop server on stale or corrupt input",
+      "external": [],
+      "tests": [
+        "test_live_monitor.py",
+        "test_extra_ui.py"
+      ],
+      "imports": [
+        "event_journal",
+        "workbench"
+      ],
+      "libraries": [
+        "argparse",
+        "hashlib",
+        "http.server",
+        "json",
+        "pathlib",
+        "sqlite3",
+        "urllib.parse"
+      ],
+      "surface": [
+        "create_server",
+        "handler_for",
+        "main"
+      ],
+      "cli": true
+    },
+    "model_adapter": {
+      "owner": "agentic_portfolio.model_adapter",
+      "entry": "chat",
+      "job": "Exchange one chat request",
+      "ingress": "Protocol, endpoint, prompt and limits",
+      "transition": "Encode and send one bounded non-streaming request",
+      "exit": "Text response and usage",
+      "mutation": "Transmit prompt to configured model",
+      "observation": "Provider usage and transport exceptions",
+      "recovery": "Reject redirects, truncation and invalid responses",
+      "tests": [
+        "test_model_adapter.py"
+      ],
+      "external": [
+        "model_http"
+      ],
+      "imports": [
+        "http_integration"
+      ],
+      "libraries": [
+        "collections.abc",
+        "contextlib",
+        "json",
+        "typing",
+        "urllib.parse",
+        "urllib.request"
+      ],
+      "surface": [
+        "chat",
+        "open_chat"
+      ],
+      "cli": false
+    },
+    "model_router": {
+      "owner": "agentic_portfolio.model_router",
+      "entry": "route",
+      "job": "Select an eligible model deployment",
+      "ingress": "Task, endpoint settings and optional policy file",
+      "transition": "Filter by permission and capabilities before ranking calibrated scores",
+      "exit": "Endpoint with decision receipt or offline candidate policy",
+      "mutation": "Read local policy and pinned reports, print CLI output",
+      "observation": "Policy digest, eligible deployment digests, scores and validation",
+      "recovery": "Reject malformed, unsupported or poorly calibrated routes before dispatch",
+      "tests": [
+        "test_model_router.py",
+        "test_replay.py"
+      ],
+      "external": [],
+      "imports": [
+        "learning",
+        "repair_replay"
+      ],
+      "libraries": [
+        "argparse",
+        "hashlib",
+        "json",
+        "os",
+        "pathlib",
+        "typing"
+      ],
+      "surface": [
+        "experience",
+        "main",
+        "route",
+        "update"
+      ],
+      "cli": true
+    },
+    "operator_release": {
+      "owner": "agentic_portfolio.operator_release",
+      "entry": "qualify",
+      "job": "Qualify approved local publication",
+      "ingress": "Operator confirmation, runtime and report paths",
+      "transition": "Continue review then qualify artifacts before rendering",
+      "exit": "Local qualification receipt or block",
+      "mutation": "Trigger continuation and create export and viewer",
+      "observation": "Qualification status and evidence paths",
+      "recovery": "Inspect ledger before another continuation",
+      "external": [],
+      "tests": [
+        "test_operator_release.py"
+      ],
+      "imports": [
+        "export_qualification",
+        "finish",
+        "live_e2e",
+        "workbench"
+      ],
+      "libraries": [
+        "argparse",
+        "json",
+        "pathlib"
+      ],
+      "surface": [
+        "main",
+        "qualify"
+      ],
+      "cli": true
+    },
+    "operator_review": {
+      "owner": "agentic_portfolio.operator_review",
+      "entry": "prepare",
+      "job": "Start an instrumented review",
+      "ingress": "Base configuration and unused paths",
+      "transition": "Check authority and disable catalog writes for initial run",
+      "exit": "Pending review or error",
+      "mutation": "Create private runtime, workspace and review artifacts",
+      "observation": "Run ID and review report",
+      "recovery": "Retain artifacts and use new paths for fresh review",
+      "external": [],
+      "tests": [
+        "test_operator_review.py"
+      ],
+      "imports": [
+        "vertical"
+      ],
+      "libraries": [
+        "argparse",
+        "json",
+        "os",
+        "pathlib"
+      ],
+      "surface": [
+        "main",
+        "prepare"
+      ],
+      "cli": true
+    },
+    "operator_session": {
+      "owner": "agentic_portfolio.operator_session",
+      "entry": "session",
+      "job": "Drive an interactive review",
+      "ingress": "Local settings and operator decision",
+      "transition": "Prepare review, then reject, defer or submit for qualification",
+      "exit": "Session decision and results",
+      "mutation": "Create run and conditionally trigger publication",
+      "observation": "Operator choice and report paths",
+      "recovery": "Preserve pending review and inspect any prior publication",
+      "external": [],
+      "tests": [
+        "test_operator_session.py"
+      ],
+      "imports": [
+        "operator_release",
+        "operator_review",
+        "vertical"
+      ],
+      "libraries": [
+        "argparse",
+        "collections.abc",
+        "json",
+        "pathlib",
+        "threading",
+        "time",
+        "typing",
+        "uuid"
+      ],
+      "surface": [
+        "main",
+        "session"
+      ],
+      "cli": true
+    },
+    "operator_workbench_acceptance": {
+      "owner": "agentic_portfolio.operator_workbench_acceptance",
+      "entry": "accept",
+      "job": "Validate workbench inputs",
+      "ingress": "Report, allowed signers and output path",
+      "transition": "Check local qualification, lifecycle and operation coverage",
+      "exit": "Acceptance summary or blocking error",
+      "mutation": "Render local HTML and inspect recorded artifacts",
+      "observation": "Native event count and lifecycle states",
+      "recovery": "Regenerate only from qualified evidence",
+      "external": [],
+      "tests": [
+        "test_extra_evidence.py"
+      ],
+      "imports": [
+        "causal_graph",
+        "event_journal",
+        "export_qualification",
+        "workbench",
+        "workbench_projection"
+      ],
+      "libraries": [
+        "argparse",
+        "json",
+        "pathlib",
+        "typing"
+      ],
+      "surface": [
+        "accept",
+        "main"
+      ],
+      "cli": true
+    },
+    "orchestrator": {
+      "owner": "agentic_portfolio.orchestrator",
+      "entry": "Queue.enqueue",
+      "job": "Maintain verification job lifecycle",
+      "ingress": "Repository, revision and job intent",
+      "transition": "Queue, claim, complete and independently review",
+      "exit": "Job identity and disposition",
+      "mutation": "SQLite queue and event updates",
+      "observation": "Job state and event hashes",
+      "recovery": "Check chain and ownership before retry",
+      "external": [
+        "sqlite"
+      ],
+      "tests": [
+        "test_systems.py"
+      ],
+      "imports": [],
+      "libraries": [
+        "datetime",
+        "hashlib",
+        "json",
+        "sqlite3",
+        "typing"
+      ],
+      "surface": [
+        "Queue",
+        "Queue.claim",
+        "Queue.complete",
+        "Queue.enqueue",
+        "Queue.event",
+        "Queue.review",
+        "Queue.verify_chain",
+        "utcnow"
+      ],
+      "cli": false
+    },
+    "product_service": {
+      "owner": "agentic_portfolio.product_service",
+      "entry": "serve",
+      "job": "Host versioned local product records",
+      "ingress": "SQLite database, bearer token and HTTP request",
+      "transition": "Authenticate and compare revision before published update",
+      "exit": "HTTP response with revision or error",
+      "mutation": "Listen on socket and persist permitted changes",
+      "observation": "HTTP status and revision header",
+      "recovery": "Read latest version after conflict or uncertainty",
+      "external": [
+        "sqlite"
+      ],
+      "tests": [
+        "test_publication_controls.py"
+      ],
+      "imports": [],
+      "libraries": [
+        "argparse",
+        "contextlib",
+        "http.server",
+        "json",
+        "pathlib",
+        "sqlite3",
+        "threading",
+        "typing"
+      ],
+      "surface": [
+        "create_db",
+        "main",
+        "serve"
+      ],
+      "cli": true
+    },
+    "qualification": {
+      "owner": "agentic_portfolio.qualification",
+      "entry": "run",
+      "job": "Exercise local integration checks",
+      "ingress": "Generated Git and CSV scenarios",
+      "transition": "Execute checks and aggregate measured outcomes",
+      "exit": "Workflow summary and CLI result",
+      "mutation": "Create temporary repositories and databases and write report",
+      "observation": "Per-check elapsed time and acceptance",
+      "recovery": "Retain failures and repeat on clean fixtures",
+      "external": [
+        "git"
+      ],
+      "tests": [
+        "test_qualification.py"
+      ],
+      "imports": [
+        "catalog_flow",
+        "engineering_flow",
+        "orchestrator"
+      ],
+      "libraries": [
+        "argparse",
+        "collections.abc",
+        "csv",
+        "hashlib",
+        "json",
+        "pathlib",
+        "subprocess",
+        "sys",
+        "tempfile",
+        "time",
+        "typing"
+      ],
+      "surface": [
+        "Qualification",
+        "Qualification.check",
+        "Qualification.summary",
+        "main",
+        "run"
+      ],
+      "cli": true
+    },
+    "release_gate": {
+      "owner": "agentic_portfolio.release_gate",
+      "entry": "assess",
+      "job": "Assess production evidence completeness",
+      "ingress": "Manifest and artifact root",
+      "transition": "Match capability, environment, revision and artifact digest",
+      "exit": "Gate decisions with blocking reasons",
+      "mutation": "Read evidence and write CLI result",
+      "observation": "Per-check failure codes",
+      "recovery": "Refresh missing evidence before reconsideration",
+      "external": [],
+      "tests": [
+        "test_release_gate.py"
+      ],
+      "imports": [],
+      "libraries": [
+        "argparse",
+        "hashlib",
+        "json",
+        "pathlib",
+        "sys",
+        "typing"
+      ],
+      "surface": [
+        "assess",
+        "main"
+      ],
+      "cli": true
+    },
+    "repair_agent": {
+      "owner": "agentic_portfolio.repair_agent",
+      "entry": "execute",
+      "job": "Propose and verify a bounded repair",
+      "ingress": "Clean repository, allowlist, validator, model and review callback",
+      "transition": "Reproduce failure, request edit, check approval, validate and retain candidate",
+      "exit": "Repair status and optional candidate ref",
+      "mutation": "Create worktree, request inference, execute tests and write Git objects and ref",
+      "observation": "Hash-linked events, validation, decision, resource intervals and candidate ref. The CLI flushes a private sidecar and reports a file digest.",
+      "recovery": "Inspect worktrees and ref after interruption before new review",
+      "external": [
+        "git",
+        "validator"
+      ],
+      "tests": [
+        "test_persistent_repair.py",
+        "test_repair_agent.py"
+      ],
+      "imports": [
+        "integrated_run",
+        "model_router",
+        "repair_replay",
+        "trace_spans"
+      ],
+      "libraries": [
+        "argparse",
+        "collections.abc",
+        "datetime",
+        "hashlib",
+        "json",
+        "os",
+        "pathlib",
+        "subprocess",
+        "sys",
+        "tempfile",
+        "time",
+        "typing",
+        "uuid"
+      ],
+      "surface": [
+        "execute",
+        "git",
+        "main",
+        "parse_proposal",
+        "review",
+        "run_cli",
+        "run_isolated_check",
+        "runtime_identity"
+      ],
+      "cli": true
+    },
+    "repair_replay": {
+      "owner": "agentic_portfolio.repair_replay",
+      "entry": "replay",
+      "job": "Recheck recorded repair evidence",
+      "ingress": "Repair report, trusted file digest at CLI and optional journal",
+      "transition": "Verify decision sequence, event chain, seal and resource bounds, comparing journal when supplied",
+      "exit": "Replay findings or error",
+      "mutation": "Inspect recorded data without approving a change",
+      "observation": "Run ID, stage order, event head, validation count, timing, byte counts and optional tokens",
+      "recovery": "Keep originals and require fresh evidence if inconsistent",
+      "external": [],
+      "tests": [
+        "test_replay.py"
+      ],
+      "imports": [],
+      "libraries": [
+        "argparse",
+        "hashlib",
+        "json",
+        "pathlib",
+        "re",
+        "typing"
+      ],
+      "surface": [
+        "approval_digest",
+        "fingerprint",
+        "main",
+        "replay"
+      ],
+      "cli": true
+    },
+    "ssh_approval": {
+      "owner": "agentic_portfolio.ssh_approval",
+      "entry": "verify",
+      "job": "Authenticate a reviewer signature",
+      "ingress": "Grant, allowed signers and expected scope",
+      "transition": "Verify SSH signature and bound grant conditions",
+      "exit": "Signature verification outcome",
+      "mutation": "Invoke OpenSSH and use temporary files",
+      "observation": "Reviewer identity and verification status",
+      "recovery": "Require a fresh signature after expiry or mismatch",
+      "external": [
+        "openssh"
+      ],
+      "tests": [
+        "test_ssh_approval.py"
+      ],
+      "imports": [
+        "approval_grants",
+        "event_journal"
+      ],
+      "libraries": [
+        "pathlib",
+        "subprocess",
+        "tempfile",
+        "time",
+        "typing"
+      ],
+      "surface": [
+        "sign",
+        "verify"
+      ],
+      "cli": false
+    },
+    "trace_spans": {
+      "owner": "agentic_portfolio.trace_spans",
+      "entry": "emit",
+      "job": "Associate tool events with the active stage",
+      "ingress": "Scoped journal, parent, event kind and payload",
+      "transition": "Use active context or return without appending",
+      "exit": "Child ID or no event",
+      "mutation": "Set context and append through journal",
+      "observation": "Child and parent event IDs",
+      "recovery": "Restore prior context on scope exit",
+      "external": [],
+      "tests": [
+        "test_native_spans.py"
+      ],
+      "imports": [
+        "event_journal"
+      ],
+      "libraries": [
+        "collections.abc",
+        "contextlib",
+        "contextvars",
+        "typing"
+      ],
+      "surface": [
+        "emit",
+        "stage_scope"
+      ],
+      "cli": false
+    },
+    "vertical": {
+      "owner": "agentic_portfolio.vertical",
+      "entry": "run",
+      "job": "Run the local review workspace",
+      "ingress": "Runtime configuration and output location",
+      "transition": "Acquire workspace lock and coordinate repair with local products",
+      "exit": "Vertical run report",
+      "mutation": "Initialize Git workspace, host local service and run coordinator",
+      "observation": "Report, journal and effect records",
+      "recovery": "Inspect workspace and durable decisions before resuming",
+      "external": [
+        "git",
+        "lock"
+      ],
+      "tests": [
+        "test_vertical.py",
+        "test_operator_lock.py"
+      ],
+      "imports": [
+        "live_e2e",
+        "product_service"
+      ],
+      "libraries": [
+        "argparse",
+        "collections.abc",
+        "contextlib",
+        "fcntl",
+        "json",
+        "msvcrt",
+        "pathlib",
+        "secrets",
+        "subprocess",
+        "sys",
+        "threading",
+        "typing"
+      ],
+      "surface": [
+        "git",
+        "main",
+        "operator_lock",
+        "run"
+      ],
+      "cli": true
+    },
+    "workbench": {
+      "owner": "agentic_portfolio.workbench",
+      "entry": "build",
+      "job": "Render offline execution evidence",
+      "ingress": "Optional report and HTML destination",
+      "transition": "Distinguish native journal from inferred entries or empty state",
+      "exit": "Read-only HTML snapshot",
+      "mutation": "Write local viewer file",
+      "observation": "Reported run, approval, diff and validation",
+      "recovery": "Rebuild from original evidence after integrity review",
+      "external": [],
+      "tests": [
+        "test_workbench.py"
+      ],
+      "imports": [
+        "causal_graph",
+        "event_journal",
+        "workbench_projection"
+      ],
+      "libraries": [
+        "argparse",
+        "json",
+        "pathlib",
+        "typing"
+      ],
+      "surface": [
+        "build",
+        "main",
+        "prepare"
+      ],
+      "cli": true
+    },
+    "workbench_projection": {
+      "owner": "agentic_portfolio.workbench_projection",
+      "entry": "project",
+      "job": "Derive operator views from recorded events",
+      "ingress": "Report and graph",
+      "transition": "Pair parent-linked spans and reject duplicate or orphan completions",
+      "exit": "Lifecycle, operation and stage projection",
+      "mutation": "No writes",
+      "observation": "Stage attempt and event references",
+      "recovery": "Recompute from intact journal after violations",
+      "external": [],
+      "tests": [
+        "test_workbench_projection.py"
+      ],
+      "imports": [],
+      "libraries": [
+        "__future__",
+        "typing"
+      ],
+      "surface": [
+        "project"
+      ],
+      "cli": false
+    }
+  },
+  "external": {
+    "git": {
+      "owner": "Git executable",
+      "entry": "git",
+      "job": "Manage repository objects and refs",
+      "ingress": "Explicit argument vector and repository",
+      "transition": "Resolve objects or execute requested repository operation",
+      "exit": "Exit code, stdout and stderr",
+      "mutation": "May create commits, worktrees and refs",
+      "observation": "Revision and ref readback",
+      "recovery": "Inspect repository state after interruption",
+      "tests": [
+        "test_persistent_repair.py"
+      ]
+    },
+    "validator": {
+      "owner": "Configured test process",
+      "entry": "argv",
+      "job": "Evaluate candidate behavior",
+      "ingress": "Command, checkout and environment",
+      "transition": "Run subject to caller deadline",
+      "exit": "Exit code and diagnostics",
+      "mutation": "Executes code with runner privileges",
+      "observation": "Validation transcript and duration when captured",
+      "recovery": "Inspect side effects and rerun in a clean environment",
+      "tests": [
+        "test_flows.py",
+        "test_persistent_repair.py"
+      ]
+    },
+    "model_http": {
+      "owner": "Configured model provider",
+      "entry": "POST",
+      "job": "Generate model output",
+      "ingress": "Prompt and model settings",
+      "transition": "Process inference request or return an error",
+      "exit": "Completion response and optional usage",
+      "mutation": "Transmit prompts and consume inference resources",
+      "observation": "Model identity and response metadata",
+      "recovery": "Treat interrupted usage as unknown and review any new proposal",
+      "tests": [
+        "test_native_spans.py",
+        "test_model_adapter.py"
+      ]
+    },
+    "catalog_http": {
+      "owner": "Configured product endpoint",
+      "entry": "HTTP request",
+      "job": "Exchange versioned product records",
+      "ingress": "Request method, authorization and product payload",
+      "transition": "Read collection or process conditional write",
+      "exit": "Status, headers and body",
+      "mutation": "Published data can change",
+      "observation": "Independent GET and version metadata",
+      "recovery": "Reconcile observed data before another write",
+      "tests": [
+        "test_http_integration.py"
+      ]
+    },
+    "sqlite": {
+      "owner": "SQLite engine",
+      "entry": "sqlite3.connect",
+      "job": "Persist local records",
+      "ingress": "Database location and statements",
+      "transition": "Commit successful transactions or roll back failures",
+      "exit": "Rows or database errors",
+      "mutation": "Write databases and transaction files",
+      "observation": "Committed rows and schema",
+      "recovery": "Reopen and inspect committed state",
+      "tests": [
+        "test_event_journal.py",
+        "test_effect_ledger.py"
+      ]
+    },
+    "openssh": {
+      "owner": "OpenSSH executable",
+      "entry": "ssh-keygen",
+      "job": "Process detached signatures",
+      "ingress": "Key or signer policy and message",
+      "transition": "Sign or verify under the supplied identity policy",
+      "exit": "Signature or process status",
+      "mutation": "Read key material and access temporary files",
+      "observation": "Verification status and reviewer",
+      "recovery": "Revalidate signer policy before retry",
+      "tests": [
+        "test_ssh_approval.py"
+      ]
+    },
+    "lock": {
+      "owner": "Host operating system",
+      "entry": "Workspace file lock",
+      "job": "Serialize local workspace access",
+      "ingress": "Open file descriptor and lock mode",
+      "transition": "Grant exclusive access or report contention",
+      "exit": "Lock acquisition or error",
+      "mutation": "Hold advisory file lock",
+      "observation": "Contention error and workspace identity",
+      "recovery": "Wait for active owner and recheck workspace",
+      "tests": [
+        "test_operator_lock.py"
+      ]
+    }
+  }
+}

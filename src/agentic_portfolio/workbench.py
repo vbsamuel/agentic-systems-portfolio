@@ -3,15 +3,17 @@
 No synthetic agent states: every displayed node comes from the supplied JSON.
 The output is a standalone HTML artifact with no CDN or network dependency.
 """
+
 import argparse
-import html
 import json
 from pathlib import Path
-from .causal_graph import normalize, native_graph
+from typing import Any
+
+from .causal_graph import native_graph, normalize
 from .event_journal import EventJournal
 from .workbench_projection import project
 
-PAGE='''<!doctype html>
+PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Execution Control | Agentic Systems</title>
 <style>
@@ -68,29 +70,40 @@ dt{color:#95a9c4}dd{margin:0;overflow-wrap:anywhere}pre{white-space:pre-wrap;ove
 <div class="tools"><input aria-label="Search recorded events" id="search" placeholder="Search event name, ID or payload"><select aria-label="Filter activity" id="filter"><option value="all">All activity</option><option value="engineering">Engineering</option><option value="catalog">Catalog</option><option value="system">Orchestration</option></select><button class="btn" id="clear">Clear</button></div>
 <div class="tools"><button class="btn" id="operation-mode" aria-pressed="true">Paired operations</button><button class="btn" id="event-mode" aria-pressed="false">Native events</button><span class="muted">Tool pairs use actual parent-event references</span></div><div class="eventwrap"><table><thead><tr><th>#</th><th>Lane</th><th>Observed event</th><th>Parent ID</th><th>Duration / result</th></tr></thead><tbody id="events"></tbody></table></div>
 </section>
-<section class="panel"><div class="panelhead"><div><h2>Evidence inspector</h2><div class="muted">Select an actual journal event</div></div><button class="btn" id="copy">Copy JSON</button></div>
+<section class="panel"><div class="panelhead"><div><h2>Evidence inspector</h2><div class="muted">Select a recorded entry</div></div><button class="btn" id="copy">Copy JSON</button></div>
 <div class="details"><h2 id="detail-title">Run overview</h2><div class="detail-summary" id="detail-summary"></div><dl id="metadata"></dl><button class="btn raw-toggle" id="raw-toggle" aria-expanded="false">Show raw evidence JSON</button><pre id="details" tabindex="0" hidden></pre></div></section>
-</main><footer class="foot">Read-only snapshot generated from the local run report and verified append-only journal. Event ordering and recorded parent IDs are evidence; no synthetic agent actions or external service state are implied.</footer>
+</main><footer class="foot">Read-only snapshot. A reported outcome does not establish release authorization.</footer>
 </div><script type="application/json" id="run-evidence">__EVIDENCE__</script>
 <script>
 "use strict";
 const data=JSON.parse(document.getElementById("run-evidence").textContent);
 const nodes=data.execution_graph?.nodes||[];
 const view=data.operator_view||{lifecycle:[],operations:[],stages:[]};
+const native=data.execution_graph?.schema_version===2;
+const repair=data.engineering;
 const status=String(data.state||"UNKNOWN");
-const stateEl=document.getElementById("state");stateEl.textContent=status;stateEl.classList.add(status==="PASS"?"pass":status==="FAILED"?"failed":"");
-const summary=[["Run ID",data.run_id||"UNAVAILABLE"],["Execution",status],["Engineering",data.engineering?.status||"UNOBSERVED"],["Catalog",data.catalog?.status||(data.catalog?.verified?"VERIFIED":"UNOBSERVED")]];
+document.querySelector(".eyebrow").textContent=!nodes.length?"No events · Not verified":native?"Journal chain checked · Report claims unverified":"Report only · Unverified · Order inferred";
+document.querySelector(".panelhead .muted").textContent=native?"Recorded journal events":"Report entries in recorded order";
+if(!native)document.getElementById("event-mode").textContent="Report entries";
+const stateEl=document.getElementById("state");stateEl.textContent=nodes.length?"Reported · "+status:status;if(status==="FAILED")stateEl.classList.add("failed");
+const summary=[["Run ID",data.run_id||"UNAVAILABLE"],["Reported execution",status],["Reported engineering",data.engineering?.status||"UNOBSERVED"],["Reported catalog",data.reported_blocker||data.catalog?.status||(data.catalog?.verified?"VERIFIED":"UNOBSERVED")]];
+if(!data.catalog&&!data.reported_blocker){
+ summary[3]=["Candidate ref",repair?.events?.find(e=>e.stage==="persistent_candidate")?.ref||"UNOBSERVED"];
+}
 for(const [name,value] of summary){const el=document.createElement("div");el.className="metric";const label=document.createElement("label");label.textContent=name;const strong=document.createElement("strong");strong.textContent=value;el.append(label,strong);document.getElementById("summary").append(el)}
 const stages=data.stages||[];
 const byId=new Map(nodes.map(n=>[n.id,n]));
 function ancestorStage(n){let current=n,seen=new Set();while(current&&!seen.has(current.id)){seen.add(current.id);if(current.kind==="stage_started")return current;current=byId.get(current.parent_id)}return null}
-function lane(n){const stage=ancestorStage(n);const name=String(stage?.observation?.name||n?.observation?.name||"").toLowerCase();if(name.includes("engineering"))return "engineering";if(name.includes("catalog"))return "catalog";return "system"}
-const lanes=[["Engineering",data.engineering?.status||"UNOBSERVED","engineering"],["Catalog",data.catalog?.status||(data.catalog?.verified?"VERIFIED":"UNOBSERVED"),"catalog"],["Orchestration",status,"system"]];
+function lane(n){if(!native&&n.label?.startsWith("engineering /"))return "engineering";const stage=ancestorStage(n);const name=String(stage?.observation?.name||n?.observation?.name||"").toLowerCase();if(name.includes("engineering"))return "engineering";if(name.includes("catalog"))return "catalog";return "system"}
+const lanes=[["Reported engineering",data.engineering?.status||"UNOBSERVED","engineering"],["Reported catalog",data.reported_blocker||data.catalog?.status||(data.catalog?.verified?"VERIFIED":"UNOBSERVED"),"catalog"],["Orchestration",status,"system"]];
 let laneFilter="all",stageFilter=null,activeId=null,shown=data;
 const stageNodes=nodes.filter(n=>n.kind==="stage_started");
 const stageFlow=document.getElementById("stageflow");
 const lifecycleRoot=document.getElementById("lifecycle");
-let operationsMode=true;
+let operationsMode=view.operations.length>0;
+document.getElementById("operation-mode").disabled=!operationsMode;
+document.getElementById("operation-mode").setAttribute("aria-pressed",String(operationsMode));
+document.getElementById("event-mode").setAttribute("aria-pressed",String(!operationsMode));
 function selectNative(id){const node=byId.get(id);if(node){operationsMode=false;stageFilter=null;document.getElementById("filter").value="all";document.getElementById("event-mode").setAttribute("aria-pressed","true");document.getElementById("operation-mode").setAttribute("aria-pressed","false");inspect(node);render();}}
 for(const phase of view.lifecycle){
  const button=document.createElement("button");button.type="button";button.className="stagebutton";
@@ -100,15 +113,37 @@ for(const phase of view.lifecycle){
  lifecycleRoot.append(button);if(phase.key!=="readback"){const arrow=document.createElement("span");arrow.className="flowconnector";arrow.textContent="→";arrow.title="Lifecycle presentation order, not a fabricated journal parent";lifecycleRoot.append(arrow)}
 }
 const outcome=document.getElementById("business-outcome");
+if(!data.catalog){
+ lifecycleRoot.hidden=true;
+ lifecycleRoot.style.display="none";
+ document.querySelector('option[value="catalog"]').remove();
+ outcome.setAttribute("aria-label","Repair evidence");
+ const approval=repair?.approved_digest;
+ const digest=repair?.proposal_digest;
+ const fields=[["Approval",approval?(digest===approval?"Matching digest reported":"Digest mismatch"):"Not observed"],["Proposal digest",digest],["Proposal",repair?.proposal]];
+ for(const event of repair?.events||[]){
+   if(event.diff)fields.push(["Diff",event.diff]);
+   if(event.result)fields.push([event.stage,event.result]);
+ }
+ for(const [label,value] of fields){
+   if(value==null)continue;
+   const detail=document.createElement("details"),title=document.createElement("summary"),body=document.createElement("pre");
+   title.textContent=label;
+   body.textContent=typeof value==="string"?value:JSON.stringify(value,null,2);
+   detail.open=label==="Approval";
+   detail.append(title,body);outcome.append(detail);
+ }
+}else{
 const findings=data.catalog?.before?.findings||[];
 const observed=[["Decision",data.catalog?.decision?.action||"Unobserved"],["Publication",data.catalog?.writeback_performed?"Observed HTTP write":data.catalog?.effect_recovered?"Recovered and verified":data.catalog?.status||"Unobserved"],["Readback",data.catalog?.verified===true?"Verified":data.catalog?.verified===false?"Not verified":"Unobserved"],["Changes",findings.map(f=>String(f.sku)+": "+String(f.field)+" "+String(f.observed)+" → "+String(f.expected)).join("; ")||"No observed discrepancies"]];
 for(const [label,value] of observed){const line=document.createElement("div");line.textContent=label+" · "+value;outcome.append(line)}
+}
 const laneRoot=document.getElementById("lanes");
-for(const [name,value,key] of lanes){const el=document.createElement("button");el.type="button";el.className="lane";el.dataset.lane=key;const title=document.createElement("h3");title.textContent=name;const body=document.createElement("div");body.className="value";body.textContent=value;const sub=document.createElement("small");sub.textContent=nodes.filter(n=>lane(n)===key).length+" journal event(s)";el.append(title,body,sub);el.addEventListener("click",()=>{laneFilter=laneFilter===key?"all":key;stageFilter=null;document.getElementById("filter").value=laneFilter;render();renderStageFlow()});laneRoot.append(el)}
+for(const [name,value,key] of lanes){if(key==="catalog"&&!data.catalog)continue;const el=document.createElement("button");el.type="button";el.className="lane";el.dataset.lane=key;const title=document.createElement("h3");title.textContent=name;const body=document.createElement("div");body.className="value";body.textContent=value;const sub=document.createElement("small");sub.textContent=nodes.filter(n=>lane(n)===key).length+" entries";el.append(title,body,sub);el.addEventListener("click",()=>{laneFilter=laneFilter===key?"all":key;stageFilter=null;document.getElementById("filter").value=laneFilter;render();renderStageFlow()});laneRoot.append(el)}
 function descendants(stage){return nodes.filter(n=>ancestorStage(n)?.id===stage.id)}
 function renderStageFlow(){stageFlow.replaceChildren();if(!stageNodes.length){const x=document.createElement("span");x.className="muted";x.textContent="No journal stage boundaries recorded";stageFlow.append(x);return}stageNodes.forEach((stage,i)=>{const children=descendants(stage);const end=stageNodes[i+1]?.sequence??Infinity;const finished=nodes.find(n=>n.kind==="stage_completed"&&n.observation?.name===stage.observation?.name&&n.sequence>stage.sequence&&n.sequence<end);const failed=nodes.find(n=>n.kind==="stage_failed"&&n.observation?.name===stage.observation?.name&&n.sequence>stage.sequence&&n.sequence<end);const button=document.createElement("button");button.type="button";button.className="stagebutton";if(stageFilter===stage.id)button.classList.add("selected");const head=document.createElement("strong");head.textContent=(stage.observation?.name||"Unnamed observed stage").replaceAll("_"," ")+" · attempt "+stageNodes.slice(0,i+1).filter(x=>x.observation?.name===stage.observation?.name).length;const info=document.createElement("small");info.textContent=children.length+" child event(s) · "+(failed?"FAILED":finished?"COMPLETED":"STARTED");button.append(head,info);button.addEventListener("click",()=>{stageFilter=stageFilter===stage.id?null:stage.id;laneFilter="all";document.getElementById("filter").value="all";inspect(stage);render();renderStageFlow()});stageFlow.append(button);if(i<stageNodes.length-1){const arrow=document.createElement("span");arrow.className="flowconnector";arrow.textContent="→";arrow.title="Recorded chronological stage order only; click an event parent ID for causality";stageFlow.append(arrow)}})}
 const inspector=document.getElementById("detail-summary"),raw=document.getElementById("details"),toggle=document.getElementById("raw-toggle");
-function inspect(n){activeId=n?.id||null;shown=n||data;document.getElementById("detail-title").textContent=n?.label||"Run overview";const dl=document.getElementById("metadata");dl.replaceChildren();inspector.replaceChildren();const observation=n?.observation||{};const pairs=n?[["Event ID",n.id],["Parent event",n.parent_id||"Root"],["Observed lane",lane(n)],["Sequence",n.sequence],["Event kind",n.kind]]:[["Run ID",data.run_id],["Result",status],["Journal events",nodes.length]];for(const [k,v] of pairs){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=k;dd.textContent=String(v??"");dl.append(dt,dd)}const values=n?Object.entries(observation).filter(([k,v])=>v===null||["string","number","boolean"].includes(typeof v)).slice(0,10):[["Engineering",data.engineering?.status||"UNOBSERVED"],["Catalog",data.catalog?.status||(data.catalog?.verified?"VERIFIED":"UNOBSERVED")],["Approval",view.lifecycle?.find(x=>x.key==="approval")?.state||"NOT_OBSERVED"],["Publication",view.lifecycle?.find(x=>x.key==="publish")?.state||"NOT_OBSERVED"],["Readback",view.lifecycle?.find(x=>x.key==="readback")?.state||"NOT_OBSERVED"],["Paired operations",view.operations?.length||0],["Native events",nodes.length],["Stages",stages.length]];for(const [key,value] of values){const el=document.createElement("div");el.textContent=key.replaceAll("_"," ")+"  ·  "+String(value);inspector.append(el)}if(!values.length)inspector.textContent="No scalar observation fields recorded; open raw evidence for details.";raw.textContent=JSON.stringify(n?.observation||data,null,2);document.querySelectorAll("tr.event").forEach(tr=>tr.classList.toggle("selected",tr.dataset.id===activeId))}
+function inspect(n){activeId=n?.id||null;shown=n||data;document.getElementById("detail-title").textContent=n?.label||"Run overview";const dl=document.getElementById("metadata");dl.replaceChildren();inspector.replaceChildren();const observation=n?.observation||{};const pairs=n?[["Event ID",n.id],["Parent event",n.parent_id||"Root"],["Observed lane",lane(n)],["Sequence",n.sequence],["Event kind",n.kind]]:[["Run ID",data.run_id],["Result",status],["Entries",nodes.length]];for(const [k,v] of pairs){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=k;dd.textContent=String(v??"");dl.append(dt,dd)}const values=n?Object.entries(observation).filter(([k,v])=>v===null||["string","number","boolean"].includes(typeof v)).slice(0,10):[["Reported engineering",data.engineering?.status||"UNOBSERVED"],["Reported catalog",data.reported_blocker||data.catalog?.status||(data.catalog?.verified?"VERIFIED":"UNOBSERVED")],["Catalog approval",view.lifecycle?.find(x=>x.key==="approval")?.state||"NOT_OBSERVED"],["Publication",view.lifecycle?.find(x=>x.key==="publish")?.state||"NOT_OBSERVED"],["Readback",view.lifecycle?.find(x=>x.key==="readback")?.state||"NOT_OBSERVED"],["Paired operations",view.operations?.length||0],["Entries",nodes.length],["Stages",stages.length]];for(const [key,value] of values){const el=document.createElement("div");el.textContent=key.replaceAll("_"," ")+"  ·  "+String(value);inspector.append(el)}if(!values.length)inspector.textContent="No scalar observation fields recorded; open raw evidence for details.";raw.textContent=JSON.stringify(n?.observation||data,null,2);document.querySelectorAll("tr.event").forEach(tr=>tr.classList.toggle("selected",tr.dataset.id===activeId))}
 function inspectOperation(op){
  shown=op;activeId=op.start_event;
  document.getElementById("detail-title").textContent=op.tool+" · "+op.state;
@@ -133,43 +168,91 @@ function render(){
    for(const v of cells){const td=document.createElement("td");td.textContent=String(v);tr.append(td)}
    tr.tabIndex=0;tr.addEventListener("click",()=>inspectOperation(op));tr.addEventListener("keydown",e=>{if(e.key==="Enter")inspectOperation(op)});body.append(tr)
   }
-  document.getElementById("count").textContent=count+" of "+view.operations.length+" paired operations · "+nodes.length+" native events";return
+  document.getElementById("count").textContent=count+" of "+view.operations.length+" paired operations · "+nodes.length+" journal events";return
  }
- const q=document.getElementById("search").value.toLowerCase(),f=document.getElementById("filter").value;const target=document.getElementById("events");target.replaceChildren();let total=0;for(const n of nodes){const l=lane(n);if(f!=="all"&&l!==f)continue;if(stageFilter&&ancestorStage(n)?.id!==stageFilter&&n.id!==stageFilter)continue;if(q&&!JSON.stringify(n).toLowerCase().includes(q))continue;total++;const tr=document.createElement("tr");tr.className="event";tr.dataset.id=n.id;const parent=byId.get(n.parent_id);const duration=n.observation?.duration_ms??n.observation?.elapsed_ms??n.observation?.latency_ms;const result=n.observation?.status??n.observation?.outcome??n.observation?.error_type??"";const fields=[n.sequence,l,String(n.kind||"").replaceAll("_"," ")+(n.observation?.name?" · "+String(n.observation.name).replaceAll("_"," "):""),n.parent_id?n.parent_id.slice(0,8):"Root",(duration!==undefined?duration+" ms":"")+(result?" · "+result:"")];fields.forEach((v,i)=>{const td=document.createElement("td");td.textContent=String(v);if(i===1)td.className="tag";if(i===4)td.className="time";if(i===3&&parent){td.title="Select recorded causal parent";td.style.cursor="pointer";td.addEventListener("click",e=>{e.stopPropagation();stageFilter=null;document.getElementById("filter").value="all";inspect(parent);render();renderStageFlow();document.querySelector('tr.event.selected')?.scrollIntoView({block:"nearest"})})}tr.append(td)});tr.tabIndex=0;tr.addEventListener("click",()=>inspect(n));tr.addEventListener("keydown",e=>{if(e.key==="Enter")inspect(n)});target.append(tr)}document.getElementById("count").textContent=total+" of "+nodes.length+" recorded events";document.querySelectorAll(".lane").forEach(el=>el.classList.toggle("active",el.dataset.lane===f));if(activeId)document.querySelectorAll("tr.event").forEach(tr=>tr.classList.toggle("selected",tr.dataset.id===activeId))}
+ const q=document.getElementById("search").value.toLowerCase(),f=document.getElementById("filter").value;const target=document.getElementById("events");target.replaceChildren();let total=0;for(const n of nodes){const l=lane(n);if(f!=="all"&&l!==f)continue;if(stageFilter&&ancestorStage(n)?.id!==stageFilter&&n.id!==stageFilter)continue;if(q&&!JSON.stringify(n).toLowerCase().includes(q))continue;total++;const tr=document.createElement("tr");tr.className="event";tr.dataset.id=n.id;const parent=byId.get(n.parent_id);const duration=n.observation?.duration_ms??n.observation?.elapsed_ms??n.observation?.latency_ms;const result=n.observation?.status??n.observation?.outcome??n.observation?.error_type??"";const fields=[n.sequence,l,String(native?n.kind:n.label).replaceAll("_"," ")+(n.observation?.name?" · "+String(n.observation.name).replaceAll("_"," "):""),n.parent_id?n.parent_id.slice(0,8):"Root",(duration!==undefined?duration+" ms":"")+(result?" · "+result:"")];fields.forEach((v,i)=>{const td=document.createElement("td");td.textContent=String(v);if(i===1)td.className="tag";if(i===4)td.className="time";if(i===3&&parent){td.title="Select recorded causal parent";td.style.cursor="pointer";td.addEventListener("click",e=>{e.stopPropagation();stageFilter=null;document.getElementById("filter").value="all";inspect(parent);render();renderStageFlow();document.querySelector('tr.event.selected')?.scrollIntoView({block:"nearest"})})}tr.append(td)});tr.tabIndex=0;tr.addEventListener("click",()=>inspect(n));tr.addEventListener("keydown",e=>{if(e.key==="Enter")inspect(n)});target.append(tr)}document.getElementById("count").textContent=total+" of "+nodes.length+" recorded events";document.querySelectorAll(".lane").forEach(el=>el.classList.toggle("active",el.dataset.lane===f));if(activeId)document.querySelectorAll("tr.event").forEach(tr=>tr.classList.toggle("selected",tr.dataset.id===activeId))}
 toggle.addEventListener("click",()=>{raw.hidden=!raw.hidden;toggle.setAttribute("aria-expanded",String(!raw.hidden));toggle.textContent=raw.hidden?"Show raw evidence JSON":"Hide raw evidence JSON"});
 document.getElementById("operation-mode").addEventListener("click",()=>{operationsMode=true;render();document.getElementById("operation-mode").setAttribute("aria-pressed","true");document.getElementById("event-mode").setAttribute("aria-pressed","false")});
 document.getElementById("event-mode").addEventListener("click",()=>{operationsMode=false;render();document.getElementById("event-mode").setAttribute("aria-pressed","true");document.getElementById("operation-mode").setAttribute("aria-pressed","false")});
-document.getElementById("search").addEventListener("input",render);document.getElementById("filter").addEventListener("change",render);document.getElementById("clear").addEventListener("click",()=>{document.getElementById("search").value="";document.getElementById("filter").value="all";render()});
+document.getElementById("search").addEventListener("input",render);document.getElementById("filter").addEventListener("change",render);document.getElementById("clear").addEventListener("click",()=>{laneFilter="all";stageFilter=null;renderStageFlow();document.getElementById("search").value="";document.getElementById("filter").value="all";render()});
 document.getElementById("copy").addEventListener("click",()=>{const value=JSON.stringify(shown?.observation||shown,null,2);if(navigator.clipboard?.writeText)navigator.clipboard.writeText(value).catch(()=>{});else{const t=document.createElement("textarea");t.value=value;document.body.append(t);t.select();document.execCommand("copy");t.remove()}});
 inspect(null);renderStageFlow();render();
-</script></body></html>'''
+</script></body></html>"""
 
-def build(report, output):
-    evidence=json.loads(Path(report).read_text(encoding="utf-8"))
-    if not isinstance(evidence,dict) or not evidence.get("run_id"):
+
+def prepare(evidence: dict[str, Any], journal_path: Path) -> dict[str, Any]:
+    """Project observed data only. Report fields are never independently qualified."""
+    if not isinstance(evidence, dict):
+        raise ValueError("run report must be an object")
+    run = evidence.get("run_id")
+    if not isinstance(run, str) or not run.strip():
         raise ValueError("run report lacks run_id")
-    journal_path=Path(report).with_suffix(".events.sqlite3")
+    if "events" in evidence and "engineering" not in evidence:
+        evidence = {
+            "run_id": run,
+            "state": evidence.get("status"),
+            "engineering": evidence,
+        }
     if journal_path.is_file():
-        journal=EventJournal(journal_path)
-        journal.verify()
-        evidence["execution_graph"]=native_graph(evidence["run_id"],journal.read(evidence["run_id"]))
+        events = EventJournal.verified_read(journal_path, run)
+        graph = native_graph(run, events)
     else:
-        evidence["execution_graph"]=normalize(evidence)
-    evidence["operator_view"]=project(evidence,evidence["execution_graph"])
-    # Escape HTML-special characters inside a script raw-text element.
-    payload=json.dumps(evidence,ensure_ascii=True).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
-    destination=Path(output)
-    destination.parent.mkdir(parents=True,exist_ok=True)
-    destination.write_text(PAGE.replace("__EVIDENCE__",payload),encoding="utf-8")
+        graph = normalize(evidence)
+        if len(graph["nodes"]) == 1:
+            # A derived run header alone is not an event.
+            graph["nodes"] = []
+    if not graph["nodes"]:
+        return {
+            "run_id": run,
+            "state": "NOT VERIFIED",
+            "execution_graph": graph,
+            "reported_blocker": (evidence.get("catalog") or {}).get("status")
+            if evidence.get("state") == "BLOCKED_CATALOG"
+            else None,
+        }
+    evidence["execution_graph"] = graph
+    evidence["operator_view"] = project(evidence, graph)
+    return evidence
+
+
+def build(report: str | Path | None, output: str | Path) -> Path:
+    """Write an offline viewer or an explicit empty state when no input is supplied."""
+    destination = Path(output)
+    if destination.suffix.lower() != ".html" or destination.is_symlink():
+        raise ValueError("output must be a regular .html path")
+    if report is None:
+        page = """<!doctype html><html lang="en"><meta charset="utf-8">
+        <title>Agent Execution Workbench</title><h1>Not verified</h1>
+        <p>No run evidence supplied. Export a report to inspect recorded events.</p></html>"""
+    else:
+        source = Path(report)
+        journal = source.with_suffix(".events.sqlite3")
+        if destination.exists() and any(
+            item.exists() and destination.samefile(item) for item in (source, journal)
+        ):
+            raise ValueError("output would overwrite input evidence")
+        data = prepare(json.loads(source.read_text(encoding="utf-8")), journal)
+        payload = (
+            json.dumps(data, ensure_ascii=True)
+            .replace("<", r"\u003c")
+            .replace(">", r"\u003e")
+            .replace("&", r"\u0026")
+        )
+        page = PAGE.replace("__EVIDENCE__", payload)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(page, encoding="utf-8")
     return destination
 
-def main():
-    p=argparse.ArgumentParser()
-    p.add_argument("--report",required=True)
-    p.add_argument("--output",required=True)
-    args=p.parse_args()
-    result=build(args.report,args.output)
-    print(json.dumps({"workbench":str(result),"input":args.report}))
 
-if __name__=="__main__":
+def main() -> None:
+    """Export a local workbench snapshot."""
+    p = argparse.ArgumentParser()
+    p.add_argument("--report", help="Run JSON. Omit for an empty workbench.")
+    p.add_argument("--output", required=True)
+    args = p.parse_args()
+    result = build(args.report, args.output)
+    print(json.dumps({"workbench": str(result), "input": args.report}))
+
+
+if __name__ == "__main__":
     main()
