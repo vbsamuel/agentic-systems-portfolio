@@ -6,6 +6,7 @@ candidate Git object and independent HTTP reread. No partial pass allowed.
 
 import argparse
 import json
+from pathlib import Path
 
 from .export_qualification import collect
 from .finish import close
@@ -15,15 +16,16 @@ from .workbench import build
 
 def qualify(
     *,
-    config,
-    report,
-    reviewer,
-    ssh_private_key,
-    allowed_signers,
-    evidence_output,
-    workbench_output,
-    confirmed,
-):
+    config: str | Path,
+    report: str | Path,
+    reviewer: str,
+    ssh_private_key: str | Path,
+    allowed_signers: str | Path,
+    evidence_output: str | Path,
+    workbench_output: str | Path,
+    confirmed: bool,
+) -> dict[str, str]:
+    """Complete an approved review and export its evidence and workbench."""
     if not confirmed:
         raise ValueError("explicit local publication approval is required")
     completed = close(
@@ -51,7 +53,8 @@ def qualify(
     }
 
 
-def main():
+def main() -> int:
+    """Report the result of a confirmed local publication and evidence export."""
     p = argparse.ArgumentParser()
     p.add_argument("--config", required=True)
     p.add_argument("--report", required=True)

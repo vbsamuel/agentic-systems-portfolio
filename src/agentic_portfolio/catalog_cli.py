@@ -15,7 +15,8 @@ from .http_integration import Endpoint
 from .live_e2e import atomic_json
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
+    """Write the catalog decision or an error record and return its exit status."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", required=True)
     parser.add_argument("--output", required=True)

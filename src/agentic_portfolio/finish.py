@@ -10,6 +10,7 @@ import json
 import os
 import time
 from pathlib import Path
+from typing import Any, cast
 
 from .approval_grants import issue
 from .ssh_approval import sign as ssh_sign
@@ -18,13 +19,14 @@ from .vertical import run
 
 
 def close(
-    config_path,
-    report_path,
-    reviewer,
-    confirmed,
-    ssh_private_key=None,
-    allowed_signers=None,
-):
+    config_path: str | Path,
+    report_path: str | Path,
+    reviewer: str,
+    confirmed: bool,
+    ssh_private_key: str | Path | None = None,
+    allowed_signers: str | Path | None = None,
+) -> dict[str, Any]:
+    """Bind approval to the saved proposal and resume the verified engineering run."""
     if not confirmed:
         raise ValueError("explicit local publication confirmation is required")
     secret = os.environ.get("AGENTIC_APPROVAL_SIGNING_KEY", "")
@@ -58,7 +60,7 @@ def close(
     if ssh_private_key:
         grant = ssh_sign(ssh_private_key, **fields)
         ssh_verify(
-            allowed_signers,
+            cast(str | Path, allowed_signers),
             grant,
             run_id=reviewed["run_id"],
             decision_digest=catalog["decision_digest"],
@@ -74,7 +76,8 @@ def close(
     return result
 
 
-def main():
+def main() -> int:
+    """Confirm a local publication and report the resumed workflow state."""
     p = argparse.ArgumentParser()
     p.add_argument("--config", required=True)
     p.add_argument("--report", required=True)

@@ -6,14 +6,17 @@ actual event ID. Tool pairs use native parent pointers, never adjacency.
 
 from __future__ import annotations
 
+from typing import Any
 
-def project(record, graph):
+
+def project(record: dict[str, Any], graph: dict[str, Any]) -> dict[str, Any]:
+    """Group attempts and pair tool events by parent ID for the read-only inspector."""
     nodes = graph["nodes"]
     index = {node["id"]: node for node in nodes}
     if len(index) != len(nodes):
         raise ValueError("duplicate native events")
 
-    def stage_parent(node):
+    def stage_parent(node: dict[str, Any] | None) -> str | None:
         visited = set()
         while node is not None:
             if node["id"] in visited:

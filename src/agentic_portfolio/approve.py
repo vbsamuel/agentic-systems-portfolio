@@ -13,7 +13,8 @@ from pathlib import Path
 from .approval_grants import issue
 
 
-def main():
+def main() -> None:
+    """Issue an expiring grant for the reviewed catalog digest in a new file."""
     p = argparse.ArgumentParser()
     p.add_argument("--report", required=True)
     p.add_argument("--reviewer", required=True)

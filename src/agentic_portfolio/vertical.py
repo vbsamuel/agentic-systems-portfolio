@@ -14,12 +14,14 @@ import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 from .live_e2e import execute
 from .product_service import create_db, serve
 
 
-def git(cwd, *args):
+def git(cwd: str | Path, *args: str) -> str:
+    """Return trimmed output from a checked Git command in the project directory."""
     return subprocess.run(
         ["git", "-C", str(cwd), *args],
         text=True,
@@ -50,7 +52,7 @@ def operator_lock(lock_path: Path) -> Iterator[None]:
         yield
 
 
-def run(configuration, output):
+def run(configuration: dict[str, Any], output: str | Path) -> dict[str, Any]:
     """Prevent concurrent operators from mutating the same run and report."""
     lock_path = Path(output).with_suffix(".operator.lock")
     lock_path.parent.mkdir(parents=True, exist_ok=True)
@@ -58,7 +60,7 @@ def run(configuration, output):
         return _run(configuration, output)
 
 
-def _run(configuration, output):
+def _run(configuration: dict[str, Any], output: str | Path) -> dict[str, Any]:
     spec = configuration["vertical"]
     root = Path(spec["workspace"]).expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
@@ -147,7 +149,8 @@ def _run(configuration, output):
         worker.join(timeout=5)
 
 
-def main():
+def main() -> int:
+    """Run the local Git and HTTP workflow and print its final state."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
     ap.add_argument("--output", required=True)

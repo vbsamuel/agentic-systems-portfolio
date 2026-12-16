@@ -9,6 +9,7 @@ import hashlib
 import json
 import subprocess
 from pathlib import Path
+from typing import Any
 
 from .effect_ledger import EffectLedger
 from .event_journal import EventJournal
@@ -16,7 +17,13 @@ from .live_e2e import atomic_json
 from .ssh_approval import verify as verify_ssh_approval
 
 
-def collect(report_path, allowed_signers=None, *, historical=False):
+def collect(
+    report_path: str | Path,
+    allowed_signers: str | Path | None = None,
+    *,
+    historical: bool = False,
+) -> dict[str, Any]:
+    """Check local evidence and evaluate grant expiry at completion for historical runs."""
     path = Path(report_path)
     report = json.loads(path.read_text(encoding="utf-8"))
     eng = report.get("engineering") or {}
@@ -94,7 +101,8 @@ def collect(report_path, allowed_signers=None, *, historical=False):
         raise ValueError("release evidence refused: source workspace unspecified")
     git_dir = str(Path(workspace) / "defective_project")
 
-    def git(*parts):
+    def git(*parts: str) -> str:
+        """Read revision information from the reported source project."""
         return subprocess.run(
             ["git", "-C", git_dir, *parts],
             check=True,
@@ -162,7 +170,8 @@ def collect(report_path, allowed_signers=None, *, historical=False):
     }
 
 
-def main():
+def main() -> int:
+    """Write the local qualification report or return a blocking status on error."""
     p = argparse.ArgumentParser()
     p.add_argument("--report", required=True)
     p.add_argument("--output", required=True)

@@ -8,14 +8,19 @@ other state -> UNCERTAIN. Recovery does not make another PUT automatically.
 
 import json
 import sqlite3
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 from .event_journal import canonical
 
 
 class EffectLedger:
-    def __init__(self, path):
+    """Track publication intent and readback results across interrupted runs."""
+
+    def __init__(self, path: str | Path) -> None:
+        """Initialize the SQLite effect table at the given path."""
         self.path = str(path)
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         with self.db() as db:
@@ -24,7 +29,8 @@ class EffectLedger:
             )
 
     @contextmanager
-    def db(self):
+    def db(self) -> Iterator[sqlite3.Connection]:
+        """Open a WAL connection and close it when the operation finishes."""
         db = sqlite3.connect(self.path, timeout=15, isolation_level=None)
         try:
             db.execute("PRAGMA journal_mode=WAL")
@@ -33,7 +39,10 @@ class EffectLedger:
         finally:
             db.close()
 
-    def prepare(self, effect_id, run_id, decision_digest, intent):
+    def prepare(
+        self, effect_id: str, run_id: str, decision_digest: str, intent: dict[str, Any]
+    ) -> None:
+        """Reserve a unique effect ID and persist the intended change before publication."""
         with self.db() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
@@ -50,7 +59,8 @@ class EffectLedger:
             )
             db.execute("COMMIT")
 
-    def outcome(self, effect_id, state, result):
+    def outcome(self, effect_id: str, state: str, result: dict[str, Any]) -> None:
+        """Record an allowed state transition and its observed publication result."""
         if state not in ("VERIFIED", "UNCERTAIN", "RETRY_REQUIRES_REVIEW"):
             raise ValueError("invalid effect state")
         with self.db() as db:
@@ -72,7 +82,8 @@ class EffectLedger:
             )
             db.execute("COMMIT")
 
-    def get(self, effect_id):
+    def get(self, effect_id: str) -> dict[str, Any] | None:
+        """Return the decoded intent and outcome, or None for an unknown effect."""
         with self.db() as db:
             row = db.execute(
                 "SELECT run_id,decision_digest,state,intent,result FROM effects WHERE effect_id=?",
@@ -88,7 +99,8 @@ class EffectLedger:
             "result": json.loads(row[4]) if row[4] else None,
         }
 
-    def reconcile(self, effect_id, observed_records):
+    def reconcile(self, effect_id: str, observed_records: list[dict[str, Any]]) -> str:
+        """Compare readback with desired and previous products without retrying a write."""
         from .catalog import report
 
         entry = self.get(effect_id)

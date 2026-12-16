@@ -4,6 +4,7 @@ import hashlib
 import json
 import sqlite3
 from datetime import datetime, timezone
+from typing import Any
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
@@ -21,17 +22,22 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_active_writer_per_repo
 """
 
 
-def utcnow():
+def utcnow() -> str:
+    """Return the current UTC time in ISO format for queue records."""
     return datetime.now(timezone.utc).isoformat()
 
 
 class Queue:
-    def __init__(self, path: str):
+    """Serialize repository edits and record job transitions in a hash chain."""
+
+    def __init__(self, path: str) -> None:
+        """Open the SQLite queue and initialize the single-writer index."""
         self.db = sqlite3.connect(path, isolation_level=None)
         self.db.execute("PRAGMA busy_timeout=5000")
         self.db.executescript(SCHEMA)
 
-    def event(self, job_id, kind, details):
+    def event(self, job_id: int, kind: str, details: dict[str, Any]) -> None:
+        """Link a serialized job event to the latest queue event hash."""
         previous = self.db.execute(
             "SELECT event_hash FROM events ORDER BY id DESC LIMIT 1"
         ).fetchone()
@@ -47,6 +53,7 @@ class Queue:
         )
 
     def enqueue(self, repository: str, revision: str, action: str) -> int:
+        """Record the requested action and base revision and return the new job ID."""
         if not all((repository.strip(), revision.strip(), action.strip())):
             raise ValueError("repository, revision and action required")
         self.db.execute("BEGIN IMMEDIATE")
@@ -69,6 +76,7 @@ class Queue:
             raise
 
     def claim(self, job_id: int, current_revision: str) -> str:
+        """Claim a queued job or report drift, contention or an invalid state."""
         self.db.execute("BEGIN IMMEDIATE")
         try:
             job = self.db.execute(
@@ -97,6 +105,7 @@ class Queue:
             raise
 
     def complete(self, job_id: int, result_revision: str, checks_passed: bool) -> None:
+        """Record the result revision and send passing jobs to review."""
         if not result_revision:
             raise ValueError("result revision required")
         self.db.execute("BEGIN IMMEDIATE")
@@ -122,6 +131,7 @@ class Queue:
             raise
 
     def review(self, job_id: int, approved: bool, reviewer: str, note: str) -> None:
+        """Record the named reviewer and reason for accepting or rejecting a result."""
         if not reviewer.strip() or not note.strip():
             raise ValueError("named reviewer and reason required")
         self.db.execute("BEGIN IMMEDIATE")
@@ -143,6 +153,7 @@ class Queue:
             raise
 
     def verify_chain(self) -> bool:
+        """Recompute event hashes in insertion order and reject broken links."""
         previous = "GENESIS"
         for jid, kind, payload, prior, digest, stamp in self.db.execute(
             "SELECT job_id,kind,payload,previous_hash,event_hash,created_at FROM events ORDER BY id"

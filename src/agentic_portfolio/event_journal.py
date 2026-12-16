@@ -24,6 +24,7 @@ class EventJournal:
     """Store causally linked events under a global hash chain."""
 
     def __init__(self, path: str | Path) -> None:
+        """Create the journal directory, event table and per-run index if absent."""
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.path = str(path)
         with self.connect() as db:

@@ -13,18 +13,32 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, TypeVar
 
 from agentic_portfolio.catalog_flow import Cases
 from agentic_portfolio.engineering_flow import git_revision, verify_change
 from agentic_portfolio.orchestrator import Queue
 
+_T = TypeVar("_T")
+
 
 class Qualification:
-    def __init__(self):
-        self.steps = []
+    """Collect timings and acceptance decisions for the local integration checks."""
 
-    def check(self, workflow, name, execute, evaluate):
+    def __init__(self) -> None:
+        """Initialize the chronological list of check results."""
+        self.steps: list[dict[str, Any]] = []
+
+    def check(
+        self,
+        workflow: str,
+        name: str,
+        execute: Callable[[], _T],
+        evaluate: Callable[[_T], bool],
+    ) -> dict[str, Any]:
+        """Measure a check and record exceptions as rejected observations."""
         start = time.perf_counter_ns()
         try:
             observation = execute()
@@ -44,7 +58,8 @@ class Qualification:
         self.steps.append(event)
         return event
 
-    def summary(self):
+    def summary(self) -> dict[str, Any]:
+        """Aggregate accepted checks and elapsed time for each workflow."""
         workflows = {}
         for name in sorted({s["workflow"] for s in self.steps}):
             group = [s for s in self.steps if s["workflow"] == name]
@@ -66,14 +81,15 @@ class Qualification:
         }
 
 
-def run(output: str):
+def run(output: str | Path) -> int:
+    """Exercise Git verification and CSV reconciliation in a temporary workspace."""
     q = Qualification()
     with tempfile.TemporaryDirectory(prefix="agentic-qualification-") as directory:
         root = Path(directory)
         worktree = root / "code"
         worktree.mkdir()
 
-        def git(*args):
+        def git(*args: str) -> str:
             return subprocess.run(
                 ["git", "-C", str(worktree), *args],
                 text=True,
@@ -138,7 +154,7 @@ def run(output: str):
         if good["accepted"]:
             wid = good["observation"]["job_id"]
 
-            def approve_review():
+            def approve_review() -> str:
                 queue.review(wid, True, "QA", "Independent validation passed")
                 return queue.db.execute(
                     "SELECT state FROM jobs WHERE id=?", (wid,)
@@ -190,7 +206,7 @@ def run(output: str):
         page = dict(truth, price="119.00")
         catalog, channel = root / "catalog.csv", root / "published.csv"
 
-        def write(path, value):
+        def write(path: Path, value: dict[str, str]) -> str:
             with path.open("w", encoding="utf-8", newline="") as stream:
                 writer = csv.DictWriter(stream, fieldnames=keys)
                 writer.writeheader()
@@ -240,7 +256,7 @@ def run(output: str):
             lambda digest: digest == hashlib.sha256(catalog.read_bytes()).hexdigest(),
         )
 
-        def resolve_case():
+        def resolve_case() -> tuple[str, str]:
             cases.resolve(
                 fingerprint,
                 "Reviewer",
@@ -289,7 +305,7 @@ def run(output: str):
     return 0 if artifact["passed"] else 2
 
 
-def _expect_exception(callback, expected):
+def _expect_exception(callback: Callable[[], object], expected: type[Exception]) -> str:
     try:
         callback()
     except expected as exc:
@@ -297,7 +313,7 @@ def _expect_exception(callback, expected):
     return "NO_EXCEPTION"
 
 
-def _failed_check(queue, repository, revision):
+def _failed_check(queue: Queue, repository: str, revision: str) -> str:
     result = verify_change(
         queue, repository, revision, revision, ("python", "-c", "raise SystemExit(9)")
     )
@@ -310,7 +326,8 @@ def _failed_check(queue, repository, revision):
     return "INVALID_APPROVAL_ACCEPTED"
 
 
-def main():
+def main() -> int:
+    """Run local integration checks and write the requested qualification report."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="artifacts/qualification.json")
     args = parser.parse_args()

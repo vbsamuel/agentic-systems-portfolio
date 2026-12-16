@@ -12,7 +12,13 @@ from pathlib import Path
 from .vertical import run
 
 
-def prepare(base_config, workspace, private_config, report):
+def prepare(
+    base_config: str | Path,
+    workspace: str | Path,
+    private_config: str | Path,
+    report: str | Path,
+) -> dict[str, str]:
+    """Create a private runtime configuration and stop at the catalog review step."""
     base = Path(base_config)
     cfg = json.loads(base.read_text(encoding="utf-8"))
     destination = Path(private_config)
@@ -68,7 +74,8 @@ def prepare(base_config, workspace, private_config, report):
     }
 
 
-def main():
+def main() -> int:
+    """Prepare a new review and report its candidate revision and decision digest."""
     p = argparse.ArgumentParser()
     p.add_argument("--base-config", required=True)
     p.add_argument("--workspace", required=True)

@@ -7,6 +7,7 @@ import threading
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 
 FIELDS = (
     "sku",
@@ -19,7 +20,11 @@ FIELDS = (
 )
 
 
-def create_db(path, authoritative, published):
+def create_db(
+    path: str | Path,
+    authoritative: list[dict[str, Any]],
+    published: list[dict[str, Any]],
+) -> None:
     """Initialize both channels atomically, preserving existing records."""
     with closing(sqlite3.connect(path)) as db, db:
         db.execute(
@@ -44,14 +49,15 @@ def create_db(path, authoritative, published):
         db.commit()
 
 
-def serve(path, token, host, port):
+def serve(path: str | Path, token: str, host: str, port: int) -> ThreadingHTTPServer:
+    """Bind the authenticated local server. The caller owns its lifetime."""
     lock = threading.RLock()
 
     class Handler(BaseHTTPRequestHandler):
-        def log_message(self, *args):
+        def log_message(self, format: str, *args: object) -> None:
             return
 
-        def send_json(self, status, body, etag=None):
+        def send_json(self, status: int, body: object, etag: int | None = None) -> None:
             raw = json.dumps(body, sort_keys=True).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
@@ -61,18 +67,18 @@ def serve(path, token, host, port):
             self.end_headers()
             self.wfile.write(raw)
 
-        def allowed(self):
+        def allowed(self) -> bool:
             if self.headers.get("Authorization") != "Bearer " + token:
                 self.send_json(401, {"error": "unauthorized"})
                 return False
             return True
 
-        def channel(self):
+        def channel(self) -> str | None:
             return {"catalog": "catalog", "published": "published"}.get(
                 self.path.lstrip("/")
             )
 
-        def do_GET(self):
+        def do_GET(self) -> None:
             if not self.allowed():
                 return
             channel = self.channel()
@@ -91,7 +97,7 @@ def serve(path, token, host, port):
                 ).fetchone()[0]
             self.send_json(200, rows, rev)
 
-        def do_PUT(self):
+        def do_PUT(self) -> None:
             if not self.allowed():
                 return
             if self.channel() != "published":
@@ -144,7 +150,8 @@ def serve(path, token, host, port):
     return server
 
 
-def main():
+def main() -> None:
+    """Serve the configured database until interrupted and release the listener."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
     args = ap.parse_args()

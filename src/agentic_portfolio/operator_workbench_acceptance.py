@@ -7,6 +7,7 @@ effect before rendering the UI; never executes models or sends HTTP writes.
 import argparse
 import json
 from pathlib import Path
+from typing import Any
 
 from .causal_graph import native_graph
 from .event_journal import EventJournal
@@ -15,7 +16,10 @@ from .workbench import build
 from .workbench_projection import project
 
 
-def accept(report_path, output_path, allowed_signers):
+def accept(
+    report_path: str | Path, output_path: str | Path, allowed_signers: str | Path
+) -> dict[str, Any]:
+    """Requalify a historical run and check lifecycle states, tool spans and rendered controls."""
     source = Path(report_path)
     evidence = collect(source, allowed_signers=allowed_signers, historical=True)
     report = json.loads(source.read_text(encoding="utf-8"))
@@ -77,7 +81,8 @@ def accept(report_path, output_path, allowed_signers):
     }
 
 
-def main():
+def main() -> int:
+    """Render the local workbench and print the acceptance result or blocking error."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--report", required=True)
     parser.add_argument("--output", required=True)

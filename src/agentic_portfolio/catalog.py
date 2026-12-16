@@ -10,6 +10,8 @@ CRITICAL = frozenset({"price", "currency", "availability"})
 
 @dataclass(frozen=True)
 class Finding:
+    """A field or record discrepancy requiring a review decision."""
+
     sku: str
     field: str
     expected: Any
@@ -18,10 +20,12 @@ class Finding:
     disposition: str = "REVIEW_REQUIRED"
 
 
-def reconcile(catalog: list[dict], published: list[dict]) -> list[Finding]:
+def reconcile(
+    catalog: list[dict[str, Any]], published: list[dict[str, Any]]
+) -> list[Finding]:
     """Fail closed on duplicate IDs, incomplete authoritative data and uncertain values."""
 
-    def index(rows: list[dict], side: str) -> dict[str, dict]:
+    def index(rows: list[dict[str, Any]], side: str) -> dict[str, dict[str, Any]]:
         result = {}
         for row in rows:
             sku = row.get("sku")
@@ -69,7 +73,10 @@ def reconcile(catalog: list[dict], published: list[dict]) -> list[Finding]:
     return issues
 
 
-def report(catalog: list[dict], published: list[dict]) -> dict:
+def report(
+    catalog: list[dict[str, Any]], published: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Summarize discrepancies and review status without writing to the channel."""
     findings = reconcile(catalog, published)
     return {
         "compared_catalog_products": len(catalog),

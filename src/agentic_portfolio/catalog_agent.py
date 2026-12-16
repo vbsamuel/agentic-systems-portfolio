@@ -7,18 +7,25 @@ discrepancies before any network write occurs.
 
 import hashlib
 import json
+from pathlib import Path
+from typing import Any
 
 from .approval_grants import verify as verify_approval
 from .catalog import report
 from .effect_ledger import EffectLedger
-from .http_integration import call
+from .http_integration import Endpoint, call
 from .integrated_run import invoke_model
 from .ssh_approval import verify as verify_ssh_approval
 
 
 def decide(
-    model_config, source, published, authority_policy=None, frozen_proposal=None
-):
+    model_config: dict[str, Any],
+    source: dict[str, Any],
+    published: dict[str, Any],
+    authority_policy: dict[str, Any] | None = None,
+    frozen_proposal: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Validate a fresh or reviewed decision against the observed product records."""
     findings = report(source["body"], published["body"])
     authority_policy = authority_policy or {}
     prompt = json.dumps(
@@ -94,23 +101,25 @@ def decide(
 
 
 def model_governed_reconcile(
-    model_config,
-    catalog_endpoint,
-    channel_endpoint,
+    model_config: dict[str, Any],
+    catalog_endpoint: Endpoint,
+    channel_endpoint: Endpoint,
     *,
-    writeback=False,
-    approved_digest=None,
-    authority_policy=None,
-    approval_grant=None,
-    approval_key=None,
-    run_id=None,
-    effect_ledger_path=None,
-    frozen_proposal=None,
-    approval_allowed_signers=None,
-):
-    def authorize():
-        if approval_grant is None or not run_id:
-            return False
+    writeback: bool = False,
+    approved_digest: str | None = None,
+    authority_policy: dict[str, Any] | None = None,
+    approval_grant: dict[str, Any] | None = None,
+    approval_key: str | None = None,
+    run_id: str | None = None,
+    effect_ledger_path: str | Path | None = None,
+    frozen_proposal: dict[str, Any] | None = None,
+    approval_allowed_signers: str | Path | None = None,
+) -> dict[str, Any]:
+    """Review discrepancies or reconcile one signed intent with independent readback."""
+
+    def authorize(
+        approval_grant: dict[str, Any], run_id: str, approved_digest: str
+    ) -> bool:
         try:
             if approval_grant.get("auth_type") == "openssh":
                 if not approval_allowed_signers:
@@ -143,7 +152,12 @@ def model_governed_reconcile(
         if prior is not None:
             if prior["run_id"] != run_id or prior["decision_digest"] != approved_digest:
                 raise ValueError("existing publication intent identity mismatch")
-            if not authorize():
+            if (
+                approval_grant is None
+                or not run_id
+                or not approved_digest
+                or not authorize(approval_grant, run_id, approved_digest)
+            ):
                 return {
                     "status": (
                         "AUTHENTICATED_APPROVAL_REQUIRED"
@@ -224,7 +238,12 @@ def model_governed_reconcile(
             verified=False, writeback_performed=False, status="APPROVAL_MISMATCH"
         )
         return outcome
-    if not authorize():
+    if (
+        approval_grant is None
+        or not run_id
+        or not approved_digest
+        or not authorize(approval_grant, run_id, approved_digest)
+    ):
         outcome.update(
             verified=False,
             writeback_performed=False,

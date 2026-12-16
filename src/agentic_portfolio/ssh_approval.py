@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
+from typing import Any
 
 from .approval_grants import grant_message
 from .event_journal import canonical
@@ -16,7 +17,8 @@ from .event_journal import canonical
 NAMESPACE = "agentic-catalog-publish"
 
 
-def sign(key_path, **fields):
+def sign(key_path: str | Path, **fields: Any) -> dict[str, Any]:
+    """Use ssh-keygen to sign a canonical publication grant under the catalog namespace."""
     payload = grant_message(**fields)
     message = canonical(payload).encode()
     key = Path(key_path).expanduser()
@@ -39,7 +41,15 @@ def sign(key_path, **fields):
     return {**payload, "auth_type": "openssh", "signature": signature}
 
 
-def verify(allowed_signers, grant, *, run_id, decision_digest, now=None):
+def verify(
+    allowed_signers: str | Path,
+    grant: dict[str, Any],
+    *,
+    run_id: str,
+    decision_digest: str,
+    now: float | None = None,
+) -> bool:
+    """Verify grant binding, expiry and reviewer signature against the trusted signers file."""
     if set(grant) != {
         "run_id",
         "decision_digest",

@@ -6,13 +6,22 @@ marked inferred_sequence, never asserted as true distributed causality.
 """
 
 import hashlib
+from collections.abc import Iterable
+from typing import Any
 
 
-def normalize(record):
+def normalize(record: dict[str, Any]) -> dict[str, Any]:
+    """Convert ordered report entries into a graph with inferred sequence edges."""
     run_id = record["run_id"]
-    nodes: list[dict] = []
+    nodes: list[dict[str, Any]] = []
 
-    def add(kind, label, observation, parent=None, relation=None):
+    def add(
+        kind: str,
+        label: str,
+        observation: dict[str, Any],
+        parent: str | None = None,
+        relation: str | None = None,
+    ) -> str:
         index = len(nodes)
         identifier = hashlib.sha256(
             (run_id + "|" + str(index) + "|" + kind + "|" + label).encode()
@@ -73,7 +82,8 @@ def normalize(record):
     return graph
 
 
-def verify(graph):
+def verify(graph: dict[str, Any]) -> bool:
+    """Reject duplicate node IDs and parents that do not precede their children."""
     nodes = graph["nodes"]
     known = set()
     for n in nodes:
@@ -85,7 +95,7 @@ def verify(graph):
     return True
 
 
-def native_graph(run_id, events):
+def native_graph(run_id: str, events: Iterable[dict[str, Any]]) -> dict[str, Any]:
     """Transform verified journal events into a graph with observed causal IDs."""
     nodes = []
     ids = set()

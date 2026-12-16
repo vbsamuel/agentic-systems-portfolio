@@ -7,6 +7,7 @@ records. Does not make mutation or fabricate deployment qualification.
 import argparse
 import json
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 from .catalog import report
@@ -24,7 +25,8 @@ REQUIRED = (
 )
 
 
-def probe(config):
+def probe(config: dict[str, Any]) -> dict[str, Any]:
+    """Fetch both configured product lists and compare them without publishing changes."""
     catalog = Endpoint(**config["catalog"]["authoritative"])
     channel = Endpoint(**config["catalog"]["published"])
     if any(
@@ -58,7 +60,8 @@ def probe(config):
     }
 
 
-def main():
+def main() -> int:
+    """Save the preflight comparison or a failure record without endpoint secrets."""
     p = argparse.ArgumentParser()
     p.add_argument("--config", required=True)
     p.add_argument("--output", required=True)

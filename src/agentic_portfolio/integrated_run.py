@@ -14,8 +14,10 @@ import subprocess
 import sys
 import time
 import uuid
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, TypeVar
 from urllib.request import Request, urlopen
 
 from .catalog import report
@@ -23,8 +25,11 @@ from .engineering_flow import git_revision
 from .http_integration import Endpoint, call
 from .trace_spans import emit as trace_emit
 
+_T = TypeVar("_T")
 
-def invoke_model(config, prompt):
+
+def invoke_model(config: dict[str, Any], prompt: str) -> dict[str, Any]:
+    """Submit one chat request and return the bounded reply, digest and usage."""
     request = {
         "model": config["model"],
         "messages": [
@@ -91,7 +96,8 @@ def invoke_model(config, prompt):
     }
 
 
-def run_command(argv, cwd, timeout):
+def run_command(argv: list[str], cwd: str | Path, timeout: float) -> dict[str, Any]:
+    """Run validation without a shell and capture the tail of each output stream."""
     result = subprocess.run(
         argv, cwd=cwd, timeout=timeout, capture_output=True, text=True, check=False
     )
@@ -103,7 +109,10 @@ def run_command(argv, cwd, timeout):
     }
 
 
-def stage(events, system, name, operation):
+def stage(
+    events: list[dict[str, Any]], system: str, name: str, operation: Callable[[], _T]
+) -> _T:
+    """Record elapsed time and the observation or exception from a workflow step."""
     start = time.perf_counter_ns()
     timestamp = datetime.now(timezone.utc).isoformat()
     try:
@@ -133,8 +142,9 @@ def stage(events, system, name, operation):
         raise
 
 
-def execute(config):
-    events: list[dict] = []
+def execute(config: dict[str, Any]) -> dict[str, Any]:
+    """Diagnose the repository and catalog, then recheck authorized actions."""
+    events: list[dict[str, Any]] = []
     run_id = str(uuid.uuid4())
     repo = str(Path(config["engineering"]["repository"]).resolve(strict=True))
     validation = config["engineering"]["validation_command"]
@@ -280,7 +290,8 @@ def execute(config):
     }
 
 
-def main():
+def main() -> int:
+    """Write the configured workflow report and return a nonzero status on failure."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", required=True)
     parser.add_argument("--output", required=True)

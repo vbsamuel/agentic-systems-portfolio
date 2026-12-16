@@ -44,6 +44,8 @@ Worktree isolation keeps ordinary edits out of the source checkout. The subproce
 
 ## Architecture
 
+[Engineering rules and verification](CODING_STANDARD.md)
+
 - [Demo](src/agentic_portfolio/demo.py) creates the sample repository.
 - [Repair runner](src/agentic_portfolio/repair_agent.py) coordinates proposal validation, operator review, Git and subprocesses. [Repair details](REPAIR_AGENT.md).
 - [Event journal](src/agentic_portfolio/event_journal.py), [approval grants](src/agentic_portfolio/approval_grants.py) and [release policy](src/agentic_portfolio/release_gate.py) are separate controls. A candidate ref alone grants no release authority.

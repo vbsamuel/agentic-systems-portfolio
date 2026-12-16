@@ -8,6 +8,8 @@ import hashlib
 import json
 import time
 from dataclasses import dataclass
+from http.client import HTTPMessage
+from typing import IO, Any, NoReturn
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -17,17 +19,30 @@ from .trace_spans import emit as trace_emit
 
 
 class RejectRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
+    """Keep authenticated requests on the configured endpoint."""
+
+    def redirect_request(
+        self,
+        req: Request,
+        fp: IO[bytes],
+        code: int,
+        msg: str,
+        headers: HTTPMessage,
+        newurl: str,
+    ) -> NoReturn:
+        """Reject redirection before credentials can cross an authority boundary."""
         raise ValueError("redirect prohibited for authenticated endpoint")
 
 
 @dataclass(frozen=True)
 class Endpoint:
+    """Validate the URL and presence of a bearer token before transport."""
+
     url: str
     token: str
     timeout_seconds: float = 10.0
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         parsed = urlsplit(self.url)
         if parsed.scheme not in ("http", "https") or not parsed.hostname:
             raise ValueError("invalid HTTP endpoint")
@@ -43,7 +58,13 @@ class Endpoint:
             raise ValueError("endpoint access token is required")
 
 
-def call(endpoint: Endpoint, method="GET", payload=None, version=None):
+def call(
+    endpoint: Endpoint,
+    method: str = "GET",
+    payload: dict[str, Any] | None = None,
+    version: str | None = None,
+) -> dict[str, Any]:
+    """Send a bounded JSON request and retain the response digest and version."""
     headers = {
         "Authorization": "Bearer " + endpoint.token,
         "Accept": "application/json",
@@ -98,7 +119,9 @@ def call(endpoint: Endpoint, method="GET", payload=None, version=None):
         raise
 
 
-def synchronize(catalog: Endpoint, channel: Endpoint, *, writeback=False):
+def synchronize(
+    catalog: Endpoint, channel: Endpoint, *, writeback: bool = False
+) -> dict[str, Any]:
     """Compare endpoints. Require the signed workflow for publication."""
     if writeback:
         raise ValueError("publication requires signed model-governed review")

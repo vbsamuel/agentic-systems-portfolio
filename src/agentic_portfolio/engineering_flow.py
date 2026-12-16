@@ -13,6 +13,8 @@ from .orchestrator import Queue
 
 @dataclass(frozen=True)
 class Verification:
+    """Record the revision and process output associated with a verification job."""
+
     job_id: int
     baseline: str
     candidate: str
@@ -24,6 +26,7 @@ class Verification:
 
 
 def git_revision(repository: str) -> str:
+    """Resolve the repository HEAD or propagate a failed Git verification."""
     path = Path(repository).resolve(strict=True)
     proc = subprocess.run(
         ["git", "-C", str(path), "rev-parse", "--verify", "HEAD"],

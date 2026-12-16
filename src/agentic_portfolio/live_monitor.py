@@ -44,14 +44,21 @@ setInterval(refresh,__POLL_INTERVAL__);
 """
 
 
-def handler_for(report, interval_ms):
-    report = Path(report).resolve()
+def handler_for(report: str | Path, interval_ms: int) -> type[BaseHTTPRequestHandler]:
+    """Bind a report path and browser polling interval to a GET handler."""
+    report_path = Path(report).resolve()
 
     class Handler(BaseHTTPRequestHandler):
-        def log_message(self, *args):
+        """Serve run JSON, verified events and the local evidence viewer."""
+
+        def log_message(self, *args: object) -> None:
+            """Suppress the default HTTP request log for local polling."""
             return
 
-        def respond(self, status, content_type, body, digest=None):
+        def respond(
+            self, status: int, content_type: str, body: bytes, digest: str | None = None
+        ) -> None:
+            """Send an uncached response with an optional evidence digest header."""
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Cache-Control", "no-store")
@@ -62,12 +69,13 @@ def handler_for(report, interval_ms):
             self.end_headers()
             self.wfile.write(body)
 
-        def do_GET(self):
+        def do_GET(self) -> None:
+            """Read the requested snapshot and report unavailable or corrupt evidence."""
             route = urlsplit(self.path).path
             if route not in ("/", "/api/run", "/api/events"):
                 return self.respond(404, "application/json", b'{"error":"not_found"}')
             try:
-                raw = report.read_bytes()
+                raw = report_path.read_bytes()
                 data = json.loads(raw)
                 if not isinstance(data, dict) or not data.get("run_id"):
                     raise ValueError("invalid run evidence")
@@ -77,7 +85,7 @@ def handler_for(report, interval_ms):
                 )
             digest = hashlib.sha256(raw).hexdigest()
             if route == "/api/events":
-                path = report.with_suffix(".events.sqlite3")
+                path = report_path.with_suffix(".events.sqlite3")
                 if not path.is_file():
                     return self.respond(
                         404, "application/json", b'{"error":"journal_not_found"}'
@@ -101,7 +109,7 @@ def handler_for(report, interval_ms):
                 )
             if route == "/api/run":
                 return self.respond(200, "application/json", raw, digest)
-            native_path = report.with_suffix(".events.sqlite3")
+            native_path = report_path.with_suffix(".events.sqlite3")
             try:
                 data = prepare(data, native_path)
             except (ValueError, OSError, sqlite3.Error):
@@ -125,7 +133,13 @@ def handler_for(report, interval_ms):
     return Handler
 
 
-def create_server(report, host="127.0.0.1", port=8765, interval_ms=1500):
+def create_server(
+    report: str | Path,
+    host: str = "127.0.0.1",
+    port: int = 8765,
+    interval_ms: int = 1500,
+) -> ThreadingHTTPServer:
+    """Bind the monitor on loopback without starting its request loop."""
     if host not in ("127.0.0.1", "::1"):
         raise ValueError("monitor binding is restricted to loopback")
     if not 250 <= interval_ms <= 60000:
@@ -133,7 +147,8 @@ def create_server(report, host="127.0.0.1", port=8765, interval_ms=1500):
     return ThreadingHTTPServer((host, port), handler_for(report, interval_ms))
 
 
-def main():
+def main() -> None:
+    """Print the bound loopback URL and serve evidence until interrupted."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--report", required=True)
     parser.add_argument("--port", type=int, default=8765)

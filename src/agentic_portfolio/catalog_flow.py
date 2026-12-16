@@ -4,11 +4,14 @@ import csv
 import hashlib
 import json
 import sqlite3
+from pathlib import Path
+from typing import Any
 
 from .catalog import report
 
 
-def csv_records(path: str) -> list[dict]:
+def csv_records(path: str | Path) -> list[dict[str, Any]]:
+    """Read a UTF-8 catalog export and require the sku column."""
     with open(path, newline="", encoding="utf-8-sig") as fp:
         reader = csv.DictReader(fp)
         if not reader.fieldnames or "sku" not in reader.fieldnames:
@@ -17,7 +20,10 @@ def csv_records(path: str) -> list[dict]:
 
 
 class Cases:
-    def __init__(self, database: str):
+    """Track catalog discrepancies and reviewer resolutions in SQLite."""
+
+    def __init__(self, database: str | Path) -> None:
+        """Open the case registry and create the schema if absent."""
         self.db = sqlite3.connect(database)
         self.db.execute("""CREATE TABLE IF NOT EXISTS cases(
             fingerprint TEXT PRIMARY KEY, sku TEXT NOT NULL, field TEXT NOT NULL,
@@ -25,7 +31,10 @@ class Cases:
             status TEXT NOT NULL, reviewer TEXT, note TEXT)""")
         self.db.commit()
 
-    def ingest(self, catalog_path: str, channel_path: str) -> dict:
+    def ingest(
+        self, catalog_path: str | Path, channel_path: str | Path
+    ) -> dict[str, Any]:
+        """Record new discrepancy fingerprints and report all open cases."""
         output = report(csv_records(catalog_path), csv_records(channel_path))
         with self.db:
             for finding in output["findings"]:
@@ -61,9 +70,10 @@ class Cases:
         fingerprint: str,
         reviewer: str,
         note: str,
-        catalog_path: str,
-        channel_path: str,
+        catalog_path: str | Path,
+        channel_path: str | Path,
     ) -> None:
+        """Close an open case only after rereading both exports and checking its field."""
         if not reviewer.strip() or not note.strip():
             raise ValueError("reviewer and rationale required")
         row = self.db.execute(

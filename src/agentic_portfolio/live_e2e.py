@@ -13,8 +13,10 @@ import subprocess
 import sys
 import time
 import uuid
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from .catalog_agent import model_governed_reconcile
 from .event_journal import EventJournal
@@ -24,7 +26,8 @@ from .repair_agent import review
 from .trace_spans import stage_scope
 
 
-def atomic_json(path, value):
+def atomic_json(path: str | Path, value: object) -> None:
+    """Flush a JSON snapshot to a sibling file before replacing the destination."""
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     scratch = target.with_name(target.name + ".pending")
@@ -36,9 +39,9 @@ def atomic_json(path, value):
     os.replace(scratch, target)
 
 
-def execute(config, output):
+def execute(config: dict[str, Any], output: str | Path) -> dict[str, Any]:
+    """Journal repair and catalog stages, checking saved candidate refs on resume."""
     run_id = str(uuid.uuid4())
-    from typing import Any
 
     record: dict[str, Any] = {
         "schema_version": 1,
@@ -59,7 +62,7 @@ def execute(config, output):
             )
         repo = config["engineering"]["repository"]
 
-        def rev(*parts):
+        def rev(*parts: str) -> str:
             return subprocess.run(
                 ["git", "-C", repo, *parts],
                 capture_output=True,
@@ -90,7 +93,7 @@ def execute(config, output):
     last = journal.read(record["run_id"])
     parent = last[-1]["event_id"] if last else None
 
-    def emit(kind, payload):
+    def emit(kind: str, payload: dict[str, Any]) -> str:
         nonlocal parent
         entry = journal.append(record["run_id"], kind, payload, parent_id=parent)
         parent = entry["event_id"]
@@ -99,7 +102,7 @@ def execute(config, output):
     emit("execution_started", {"state": record["state"], "resuming": bool(prior)})
     atomic_json(output, record)
 
-    def step(name, action):
+    def step(name: str, action: Callable[[], dict[str, Any]]) -> dict[str, Any]:
         beginning = time.perf_counter_ns()
         stage_parent = emit("stage_started", {"name": name})
         print(
@@ -111,7 +114,7 @@ def execute(config, output):
         try:
             with stage_scope(journal, record["run_id"], stage_parent):
                 result = action()
-            stage = {
+            stage: dict[str, Any] = {
                 "name": name,
                 "state": "COMPLETED",
                 "elapsed_ms": round((time.perf_counter_ns() - beginning) / 1e6, 3),
@@ -249,7 +252,8 @@ def execute(config, output):
     return record
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
+    """Execute the requested run and preserve partial evidence on failure."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", required=True)
     parser.add_argument("--output", required=True)

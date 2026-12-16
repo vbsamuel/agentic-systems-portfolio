@@ -9,21 +9,24 @@ import json
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, cast
 
 from .operator_release import qualify
 from .operator_review import prepare
 
 
 def session(
-    base_config,
-    root,
-    reviewer,
-    ssh_private_key,
-    allowed_signers,
-    confirm=input,
-    resume_report=None,
-):
+    base_config: str | Path | None,
+    root: str | Path,
+    reviewer: str,
+    ssh_private_key: str | Path,
+    allowed_signers: str | Path,
+    confirm: Callable[[str], str] = input,
+    resume_report: str | Path | None = None,
+) -> dict[str, Any]:
+    """Present a fresh or recovered proposal and qualify only an approved decision."""
     if resume_report:
         report = Path(resume_report).expanduser().resolve()
         directory = report.parent
@@ -77,7 +80,7 @@ def session(
         stop = threading.Event()
         started = time.monotonic()
 
-        def heartbeat():
+        def heartbeat() -> None:
             while not stop.wait(15):
                 phase = "engineering model or validation"
                 try:
@@ -104,7 +107,7 @@ def session(
         watcher = threading.Thread(target=heartbeat, daemon=True)
         watcher.start()
         try:
-            review = prepare(base_config, workspace, runtime, report)
+            review = prepare(cast(str | Path, base_config), workspace, runtime, report)
         except KeyboardInterrupt:
             print(
                 json.dumps(
@@ -187,7 +190,8 @@ def session(
     )
 
 
-def main():
+def main() -> int:
+    """Start or resume an operator review and report the decision."""
     p = argparse.ArgumentParser()
     p.add_argument("--base-config")
     p.add_argument("--resume-report")

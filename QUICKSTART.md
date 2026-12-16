@@ -18,9 +18,9 @@ Inspect the reported baseline, path, replacement and rationale. Decline unexpect
 
 ## Troubleshooting
 
-- **No model response** — Check the server, model ID, endpoint and any required local token. A health check alone cannot verify repair.
-- **Invalid proposal or failing tests** — Keep the failure output. Inspect the actual diff and check coverage before trying again. Never relax the tests to qualify a candidate.
-- **Dirty source** — Use a clean clone. Preserve uncommitted changes.
+- **No model response** â€” Check the server, model ID, endpoint and any required local token. A health check alone cannot verify repair.
+- **Invalid proposal or failing tests** â€” Keep the failure output. Inspect the actual diff and check coverage before trying again. Never relax the tests to qualify a candidate.
+- **Dirty source** â€” Use a clean clone. Preserve uncommitted changes.
 - **Can I check the controls offline?** Run `PYTHONPATH=src python3 -m unittest discover -s tests -v`. Some tests use controlled inputs. They cannot establish model behavior.
 - **What does this add to a patch review?** A diff shows changed lines. The runner also constrains where the edit occurs and records the outcome of executing the selected check. Reviewers still judge intent, test adequacy and release risk.
 
@@ -31,12 +31,14 @@ See [repair details](REPAIR_AGENT.md) and [boundaries](BOUNDARIES.md).
 Use the Python and tool versions in the [workflow](.github/workflows/verify.yml). Run from the repository root.
 
 ```sh
-ruff check src tests
-ruff format --check src tests
-mypy src
+ruff check src tests tools
+ruff format --check src tests tools
+mypy src tools
 python tools/check_docs.py
-PYTHONPATH=src coverage run --source=agentic_portfolio -m unittest discover -s tests -v
+export PYTHONPATH=src
+coverage run --source=agentic_portfolio -m tools.verify_suite
+python -m tools.check_mutations
 coverage report -m
 ```
 
-The [coverage target](pyproject.toml) is a minimum, not a measured result. Inspect the coverage artifact for the exact commit under review.
+See the [coding standard](CODING_STANDARD.md) for test inventory changes and evidence review. The [coverage target](pyproject.toml) is a minimum, not a measured result. Inspect the coverage artifact for the exact commit under review.
