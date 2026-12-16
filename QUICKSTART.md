@@ -76,7 +76,7 @@ curl --noproxy '*' --max-time 5 --fail --silent --show-error \
   http://127.0.0.1:1234/v1/models
 ```
 
-An empty `data` list can mean the server is idle. A provisioned [local admission client](docs/MODEL_ROUTING.md#local-admission) can load an approved model on demand. Without that client, the service must resolve the requested model itself. [Troubleshoot connectivity and loading](TROUBLESHOOTING.md#model-service).
+An empty `data` list can mean the server is idle. A provisioned [local admission client](docs/MODEL_ROUTING.md#local-admission) can load an approved model on demand. Without that client, the service must resolve the requested model itself. [Troubleshoot connectivity and loading](TROUBLESHOOTING.md#model-service), including [a timeout during the first load](TROUBLESHOOTING.md#the-client-timed-out-but-the-model-appeared).
 
 ### Optional OpenAI-compatible endpoint
 

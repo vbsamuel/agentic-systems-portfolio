@@ -63,6 +63,14 @@ curl --noproxy '*' --connect-timeout 3 --max-time 5 --silent --show-error \
 | `unexpected model identity` | Compare the canonical served ID to the managed request. A provider may expand an alias. Inspect what was actually sent before repeating the call. |
 | `incomplete model response`, byte limit or invalid JSON | Check the completion reason, configured output budget and server support for structured responses. The repair parser expects a single JSON object with four string fields. Markdown fences and commentary invalidate it. Preserve the failure and review a fresh proposal. |
 
+### The client timed out but the model appeared
+
+A load can outlive the client that requested it. For example, a first attempt may end at `model_request` with `local admission or inference failed (exit 1)` while the model later becomes idle. Exit 1 alone does not identify a timeout.
+
+1. Save the failed report and replay it with the original digest. For this failure path, expect `FAILED`, no proposal and no mutation. If you see a later stage, follow [repair recovery](REPAIR_AGENT.md#recover-after-an-interruption).
+2. Compare the host’s load log with the client deadline. Check the resident model ID, context, queue and available memory. On an LM Studio host, use `lms ps --json`. A matching name alone does not establish readiness.
+3. If a load is still active, wait. Do not start a second load. Once the approved deployment is ready and the first attempt has no unresolved effects, run the demo again in a fresh directory. Record this as a separate warm attempt. A successful retry does not turn the first attempt into a successful cold start.
+
 If the host is unavailable, the [offline repair check](QUICKSTART.md#check-the-repair-controls-offline) still exercises the Git and validator paths. It cannot establish live model readiness.
 
 ## Repair stopped
