@@ -3,18 +3,18 @@
 import hashlib
 import io
 import json
-import runpy
 import sys
 import tempfile
 import threading
 import unittest
-import warnings
 from contextlib import closing, redirect_stdout
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import urlopen
+
+from cli_runner import run_cli_module
 
 from agentic_portfolio.catalog import reconcile
 from agentic_portfolio.catalog_flow import Cases, csv_records
@@ -106,12 +106,8 @@ class EvidenceSurfaceTests(unittest.TestCase):
         with (
             patch.object(sys, "argv", args),
             redirect_stdout(output),
-            warnings.catch_warnings(),
         ):
-            warnings.filterwarnings(
-                "ignore", message=".*found in sys.modules.*", category=RuntimeWarning
-            )
-            runpy.run_module("agentic_portfolio.workbench", run_name="__main__")
+            run_cli_module("agentic_portfolio.workbench")
         self.assertEqual(json.loads(output.getvalue())["workbench"], str(destination))
         self.assertIn('"accepted": false', destination.read_text(encoding="utf-8"))
 
@@ -128,12 +124,8 @@ class EvidenceSurfaceTests(unittest.TestCase):
             patch.object(sys, "argv", args),
             patch.object(ThreadingHTTPServer, "serve_forever", interrupt),
             redirect_stdout(output),
-            warnings.catch_warnings(),
         ):
-            warnings.filterwarnings(
-                "ignore", message=".*found in sys.modules.*", category=RuntimeWarning
-            )
-            runpy.run_module("agentic_portfolio.live_monitor", run_name="__main__")
+            run_cli_module("agentic_portfolio.live_monitor")
         self.assertTrue(json.loads(output.getvalue())["read_only"])
         self.assertEqual(bound[0].fileno(), -1)
 

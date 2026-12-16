@@ -2,16 +2,15 @@
 
 import io
 import json
-import runpy
 import secrets
 import subprocess
 import sys
 import tempfile
 import unittest
-import warnings
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from cli_runner import run_cli_module
 from env_scope import temporary_env
 
 from agentic_portfolio import approve, demo, finish, vertical
@@ -77,11 +76,9 @@ class CliTests(unittest.TestCase):
 
     def test_command_entrypoints(self):
         with (
-            warnings.catch_warnings(),
             patch.object(sys, "argv", ["tool", "--help"]),
             patch("sys.stdout", new_callable=io.StringIO),
         ):
-            warnings.simplefilter("ignore", RuntimeWarning)
             for mod in (
                 approve,
                 finish,
@@ -95,7 +92,7 @@ class CliTests(unittest.TestCase):
                 vertical,
             ):
                 with self.subTest(module=mod), self.assertRaises(SystemExit) as exit:
-                    runpy.run_module(mod.__name__, run_name="__main__")
+                    run_cli_module(mod.__name__)
                 self.assertEqual(exit.exception.code, 0)
 
     def test_approval_grant_cli(self):
@@ -407,7 +404,7 @@ class CliTests(unittest.TestCase):
 
     def test_demo(self):
         with temporary_env({"MODEL_URL": ""}), self.assertRaises(SystemExit) as exit:
-            runpy.run_module(demo.__name__, run_name="__main__")
+            run_cli_module(demo.__name__)
         self.assertEqual(exit.exception.code, 2)
         with (
             temporary_env(MODEL),

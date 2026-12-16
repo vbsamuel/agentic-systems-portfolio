@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import runpy
 import secrets
 import sys
 import tempfile
@@ -11,6 +10,8 @@ import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+
+from cli_runner import run_cli_module
 
 from agentic_portfolio import catalog_agent as agent
 from agentic_portfolio import http_integration as http
@@ -246,7 +247,7 @@ class PublicationTests(unittest.TestCase):
             ) as close,
             self.assertRaises(KeyboardInterrupt),
         ):
-            runpy.run_module("agentic_portfolio.product_service", run_name="__main__")
+            run_cli_module("agentic_portfolio.product_service")
         close.assert_called_once()
 
     def test_review_cli_preserves_failure_and_proposal(self):
@@ -280,6 +281,6 @@ class PublicationTests(unittest.TestCase):
                 patch.object(agent, "invoke_model", return_value=response),
                 self.assertRaises(SystemExit) as error,
             ):
-                runpy.run_module("agentic_portfolio.catalog_cli", run_name="__main__")
+                run_cli_module("agentic_portfolio.catalog_cli")
             self.assertEqual(error.exception.code, 2)
             self.assertEqual(json.loads(out.read_text())["status"], status)
