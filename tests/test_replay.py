@@ -108,7 +108,7 @@ class ReplayTests(unittest.TestCase):
         for value in (4, 4, 6):
             with (
                 temporary_env({"MODEL_ROUTER": "config/model-router.example.json"}),
-                self.model(identity="gemma4:e4b", new_text=f"value = {value}"),
+                self.model(identity="google/gemma-4-12b", new_text=f"value = {value}"),
             ):
                 report = repair_agent.execute(
                     self.config, approve=lambda r: r["proposal_digest"]

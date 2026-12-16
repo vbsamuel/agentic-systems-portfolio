@@ -718,6 +718,7 @@
         "test_model_adapter.py"
       ],
       "external": [
+        "local_chat",
         "model_http"
       ],
       "imports": [
@@ -727,6 +728,8 @@
         "collections.abc",
         "contextlib",
         "json",
+        "pathlib",
+        "subprocess",
         "typing",
         "urllib.parse",
         "urllib.request"
@@ -1387,6 +1390,20 @@
       "recovery": "Wait for active owner and recheck workspace",
       "tests": [
         "test_operator_lock.py"
+      ]
+    },
+    "local_chat": {
+      "owner": "Local inference operator",
+      "entry": "local-model-chat chat",
+      "job": "Admit one request to the local device",
+      "ingress": "JSON messages, model, task and generation bounds on stdin",
+      "transition": "Check residency and capacity before dispatch",
+      "exit": "One chat completion on stdout or nonzero status",
+      "mutation": "Load approved weights when needed and use inference resources",
+      "observation": "Deployment identity, resource ledger and usage",
+      "recovery": "Fail on busy device or identity drift without retry",
+      "tests": [
+        "test_model_adapter.py"
       ]
     }
   }

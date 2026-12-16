@@ -1,6 +1,6 @@
 # Model deployment and learning from repair outcomes
 
-The demo defaults to [Gemma 4 E4B](https://ollama.com/library/gemma4:e4b) on local Ollama. The [quickstart](../QUICKSTART.md) also covers selecting one OpenAI-compatible server. Use a policy to restrict the set of deployments, select by task or compare observed outcomes. A model can propose a change. It cannot choose its destination, expand its permissions or approve its own proposal.
+The demo defaults to Gemma 4 12B through a local OpenAI-compatible reference endpoint. The [quickstart](../QUICKSTART.md) also covers selecting one OpenAI-compatible server. Use a policy to restrict the set of deployments, select by task or compare observed outcomes. A model can propose a change. It cannot choose its destination, expand its permissions or approve its own proposal.
 
 ## Inspect a route without sending a prompt
 
@@ -24,6 +24,12 @@ python3 -m agentic_portfolio.demo
 ```
 
 For managed use, supply the digest independently from a trusted deployment process. Computing a digest from the same file detects subsequent changes only. Protect the policy, environment and executable from modification. Restrict network egress separately. An operator who controls the process can unset the routing variables or use the transport directly.
+
+## Local admission
+
+The OpenAI-compatible route for `http://127.0.0.1:1234/v1/chat/completions` uses the trusted host executable `/usr/local/bin/local-model-chat chat` when installed. That path must be administrator-controlled. The executable is a client of a persistent reference runtime. It accepts a single JSON document on stdin containing model, task, messages, temperature and optional max_tokens. It must emit one bounded OpenAI-compatible response with a matching model ID on stdout, or exit nonzero. The application passes no bearer header in the document. Credentials for local inference belong to the host client. A failed client call ends the attempt.
+
+On a host without that client the adapter sends a request directly to the selected service. Such deployments must enforce their own memory, context, concurrency and cancellation limits. Bind the service to loopback, disable uncoordinated automatic loading and check resident identity before accepting work. A reference response does not qualify a native inference engine.
 
 ## Bring a deployment
 

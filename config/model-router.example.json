@@ -6,10 +6,10 @@
   "deployments": {
     "gemma-local": {
       "provider": "google",
-      "model": "gemma4:e4b",
-      "revision": "e4b",
-      "protocol": "ollama",
-      "url": "http://127.0.0.1:11434/api/chat",
+      "model": "google/gemma-4-12b",
+      "revision": "12b-q4_k_m",
+      "protocol": "openai",
+      "url": "http://127.0.0.1:1234/v1/chat/completions",
       "capabilities": [
         "chat",
         "json",
