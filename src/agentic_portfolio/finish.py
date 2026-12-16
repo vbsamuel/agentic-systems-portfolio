@@ -27,7 +27,7 @@ def close(
 ):
     if not confirmed:
         raise ValueError("explicit local publication confirmation is required")
-    secret = os.environ.get("AGENTIC_APPROVAL_SIGNING_KEY")
+    secret = os.environ.get("AGENTIC_APPROVAL_SIGNING_KEY", "")
     if not ssh_private_key and (not secret or len(secret) < 32):
         raise ValueError("operator SSH private key or local signing secret required")
     if ssh_private_key and not allowed_signers:
@@ -65,8 +65,6 @@ def close(
         )
         config["approval_allowed_signers_file"] = str(allowed_signers)
     else:
-        if not secret:
-            raise ValueError("signing secret required")
         grant = issue(secret, **fields)
     config["catalog_approval_grant"] = grant
     config["catalog_approved_digest"] = catalog["decision_digest"]

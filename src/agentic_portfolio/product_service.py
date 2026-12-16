@@ -20,28 +20,28 @@ FIELDS = (
 
 
 def create_db(path, authoritative, published):
-    db = sqlite3.connect(path)
-    db.execute(
-        "CREATE TABLE IF NOT EXISTS products(channel TEXT NOT NULL, sku TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(channel,sku))"
-    )
-    db.execute(
-        "CREATE TABLE IF NOT EXISTS revisions(channel TEXT PRIMARY KEY, revision INTEGER NOT NULL)"
-    )
-    for channel, rows in (("catalog", authoritative), ("published", published)):
-        if db.execute(
-            "SELECT COUNT(*) FROM products WHERE channel=?", (channel,)
-        ).fetchone()[0]:
-            continue
-        if not rows or any(any(key not in row for key in FIELDS) for row in rows):
-            raise ValueError("each initial product requires all fields")
-        for row in rows:
-            db.execute(
-                "INSERT INTO products VALUES(?,?,?)",
-                (channel, row["sku"], json.dumps(row, sort_keys=True)),
-            )
-        db.execute("INSERT OR IGNORE INTO revisions VALUES(?,?)", (channel, 1))
-    db.commit()
-    db.close()
+    """Initialize both channels atomically, preserving existing records."""
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS products(channel TEXT NOT NULL, sku TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(channel,sku))"
+        )
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS revisions(channel TEXT PRIMARY KEY, revision INTEGER NOT NULL)"
+        )
+        for channel, rows in (("catalog", authoritative), ("published", published)):
+            if db.execute(
+                "SELECT COUNT(*) FROM products WHERE channel=?", (channel,)
+            ).fetchone()[0]:
+                continue
+            if not rows or any(any(key not in row for key in FIELDS) for row in rows):
+                raise ValueError("each initial product requires all fields")
+            for row in rows:
+                db.execute(
+                    "INSERT INTO products VALUES(?,?,?)",
+                    (channel, row["sku"], json.dumps(row, sort_keys=True)),
+                )
+            db.execute("INSERT OR IGNORE INTO revisions VALUES(?,?)", (channel, 1))
+        db.commit()
 
 
 def serve(path, token, host, port):

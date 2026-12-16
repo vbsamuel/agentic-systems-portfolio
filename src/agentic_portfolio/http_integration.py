@@ -1,7 +1,7 @@
 """HTTP-based catalog reconciliation with optimistic concurrency and measured results.
 
 Designed for authenticated JSON endpoints with an explicit URL allowlist and
-an operator-controlled writeback flag. No implicit LLM or fabricated success.
+signed publication through the catalog agent. No implicit LLM or fabricated success.
 """
 
 import hashlib
@@ -99,12 +99,9 @@ def call(endpoint: Endpoint, method="GET", payload=None, version=None):
 
 
 def synchronize(catalog: Endpoint, channel: Endpoint, *, writeback=False):
-    """Fetch both live endpoints; write only if explicitly enabled and versioned.
-
-    Endpoint contract: GET returns JSON array of catalog/product objects. PUT
-    accepts {"products": [...]} and requires If-Match with prior response ETag.
-    The channel must apply atomic compare-and-swap and reject stale ETags.
-    """
+    """Compare endpoints. Require the signed workflow for publication."""
+    if writeback:
+        raise ValueError("publication requires signed model-governed review")
     source = call(catalog)
     observed = call(channel)
     if not isinstance(source["body"], list) or not isinstance(observed["body"], list):
@@ -120,40 +117,4 @@ def synchronize(catalog: Endpoint, channel: Endpoint, *, writeback=False):
         "writeback_performed": False,
         "verified": before["status"] == "PASS",
     }
-    if before["status"] == "PASS" or not writeback:
-        return evidence
-    if not observed["etag"]:
-        raise ValueError("writeback prohibited without channel ETag")
-    if any(item["field"] in ("catalog_record", "page") for item in before["findings"]):
-        raise ValueError("writeback prohibited for missing or extra catalog identities")
-    current = {p["sku"]: dict(p) for p in observed["body"]}
-    for authoritative in source["body"]:
-        if authoritative["sku"] not in current:
-            raise ValueError("unknown channel SKU")
-        for field in (
-            "title",
-            "description",
-            "price",
-            "currency",
-            "availability",
-            "image_url",
-        ):
-            if field not in authoritative or authoritative[field] is None:
-                raise ValueError(f"missing authoritative field {field}")
-            current[authoritative["sku"]][field] = authoritative[field]
-    update = call(
-        channel,
-        method="PUT",
-        payload={"products": list(current.values())},
-        version=observed["etag"],
-    )
-    after = call(channel)
-    final = report(source["body"], after["body"])
-    evidence.update(
-        writeback_performed=True,
-        update_status=update["status"],
-        channel_digest_after=after["sha256"],
-        after=final,
-        verified=final["status"] == "PASS",
-    )
     return evidence

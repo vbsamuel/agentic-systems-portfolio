@@ -1,10 +1,16 @@
 """Actual HTTP integration test: two authenticated services, conditional PUT, re-read."""
 
 import json
+import secrets
+import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest.mock import patch
 
+from agentic_portfolio.approval_grants import issue
+from agentic_portfolio.catalog_agent import model_governed_reconcile
 from agentic_portfolio.http_integration import Endpoint, synchronize
 
 
@@ -74,11 +80,57 @@ class TestLiveHttpIntegration(unittest.TestCase):
             self.assertEqual(observed["before"]["status"], "REVIEW_REQUIRED")
             self.assertFalse(observed["writeback_performed"])
             self.assertEqual(state["puts"], 0)
-            result = synchronize(catalog, channel, writeback=True)
+            with self.assertRaisesRegex(ValueError, "signed"):
+                synchronize(catalog, channel, writeback=True)
+            self.assertEqual(state["puts"], 0)
+            policy = {
+                "catalog_is_source_of_truth": True,
+                "correctable_fields": ["price"],
+            }
+            decision = {
+                "action": "CORRECT",
+                "skus": ["SKU-A"],
+                "rationale": "Review price",
+            }
+            with patch(
+                "agentic_portfolio.catalog_agent.invoke_model",
+                return_value={
+                    "response": json.dumps(decision),
+                    "response_digest": "test-only",
+                    "model": "contract-fixture",
+                },
+            ):
+                proposal = model_governed_reconcile(
+                    {}, catalog, channel, authority_policy=policy
+                )
+            key = secrets.token_hex(32)
+            digest = proposal["decision_digest"]
+            grant = issue(
+                key,
+                run_id="integration",
+                reviewer="test",
+                decision_digest=digest,
+                scope="catalog:publish",
+                expires_at=int(time.time()) + 30,
+            )
+            with tempfile.TemporaryDirectory() as temp:
+                result = model_governed_reconcile(
+                    {},
+                    catalog,
+                    channel,
+                    authority_policy=policy,
+                    writeback=True,
+                    approved_digest=digest,
+                    approval_grant=grant,
+                    approval_key=key,
+                    run_id="integration",
+                    frozen_proposal=proposal,
+                    effect_ledger_path=temp + "/effects.db",
+                )
             self.assertEqual(result["before"]["findings"][0]["field"], "price")
             self.assertTrue(result["writeback_performed"])
             self.assertTrue(result["verified"])
-            self.assertEqual(result["after"]["findings"], [])
+            self.assertEqual(result["publish_evidence"]["after"]["findings"], [])
             self.assertEqual(state["puts"], 1)
             self.assertEqual(state["channel"][0]["price"], "100.00")
         finally:

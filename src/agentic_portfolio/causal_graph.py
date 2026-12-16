@@ -63,18 +63,14 @@ def normalize(record):
                 "recorded_substage_order" if previous else "stage_membership",
             )
             previous = identifier
-    ids = {n["id"] for n in nodes}
-    if len(ids) != len(nodes):
-        raise ValueError("duplicate graph identity")
-    for node in nodes:
-        if node["parent_id"] is not None and node["parent_id"] not in ids:
-            raise ValueError("dangling graph edge")
-    return {
+    graph = {
         "schema_version": 1,
         "run_id": run_id,
         "nodes": nodes,
         "semantics": "stage-order graph; historical records lack guaranteed causal span IDs",
     }
+    verify(graph)
+    return graph
 
 
 def verify(graph):

@@ -1,9 +1,10 @@
 import json
-import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+
+from env_scope import temporary_env
 
 from agentic_portfolio.finish import close
 
@@ -42,7 +43,7 @@ class OperatorClosureTests(unittest.TestCase):
                 )
             )
             key = "a-local-test-key-that-is-longer-than-thirty-two-chars"
-            with patch.dict(os.environ, {"AGENTIC_APPROVAL_SIGNING_KEY": key}):
+            with temporary_env({"AGENTIC_APPROVAL_SIGNING_KEY": key}):
                 with self.assertRaisesRegex(ValueError, "confirmation"):
                     close(config_path, report_path, "reviewer", False)
                 with patch(

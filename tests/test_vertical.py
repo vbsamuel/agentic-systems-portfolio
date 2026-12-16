@@ -3,13 +3,14 @@ real conditional update and reread; controlled model and reviewer inputs.
 """
 
 import json
-import os
 import secrets
 import tempfile
 import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+
+from env_scope import temporary_env
 
 from agentic_portfolio.approval_grants import issue
 from agentic_portfolio.vertical import run
@@ -119,7 +120,7 @@ class VerticalTests(unittest.TestCase):
                 ),
             )
             config["approvals"]["catalog_writeback"] = True
-            with patch.dict(os.environ, {"AGENTIC_APPROVAL_SIGNING_KEY": key}):
+            with temporary_env({"AGENTIC_APPROVAL_SIGNING_KEY": key}):
                 result = run(config, str(artifact))
             self.assertEqual(result["run_id"], pending["run_id"])
             self.assertEqual(result["state"], "PASS", result)

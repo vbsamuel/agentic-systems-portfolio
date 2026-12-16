@@ -18,7 +18,7 @@ from .workbench import PAGE, prepare
 LIVE_SCRIPT = """
 const notice=document.createElement("span");
 notice.className="pill";
-notice.textContent="LIVE EVIDENCE Â· POLLING";
+notice.textContent="LIVE EVIDENCE · POLLING";
 document.querySelector("header").append(notice);
 let lastDigest=__DIGEST__;
 let lastNativeDigest=null;
@@ -27,7 +27,7 @@ async function refresh(){
     const response=await fetch("/api/run",{cache:"no-store"});
     if(!response.ok)throw Error("Evidence unavailable: HTTP "+response.status);
     const body=await response.json();
-    notice.textContent="LIVE Â· "+String(body.state||"UNKNOWN");
+    notice.textContent="LIVE · POLLING";
     const next=response.headers.get("X-Evidence-Digest");
     if(next && next!==lastDigest){location.reload();return;}
     const events=await fetch("/api/events",{cache:"no-store"});

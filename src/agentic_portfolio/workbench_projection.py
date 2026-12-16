@@ -85,8 +85,6 @@ def project(record, graph):
         start = starts.get(node["parent_id"])
         if start is None:
             continue
-        if node["id"] in pairs:
-            raise ValueError("duplicate tool completion")
         pairs[node["id"]] = start["id"]
 
     operations = []

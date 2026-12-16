@@ -18,5 +18,5 @@ python_version = "3.12"
 
 [tool.coverage.report]
 # Minimum line coverage for the full Ubuntu suite.
-fail_under = 70
+fail_under = 100
 precision = 2
