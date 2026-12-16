@@ -8,3 +8,10 @@ description = "Standalone engineering controls for two agentic workflow examples
 requires-python = ">=3.10"
 [tool.setuptools.packages.find]
 where = ["src"]
+[tool.ruff]
+target-version = "py310"
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+[tool.mypy]
+check_untyped_defs = true
+python_version = "3.12"

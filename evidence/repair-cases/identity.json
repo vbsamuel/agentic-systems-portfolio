@@ -1,0 +1,1 @@
+{"source":"def calculate(x):\n    return -x\n","defect":[-1,-1],"control":[0,0]}

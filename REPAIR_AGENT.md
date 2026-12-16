@@ -7,7 +7,7 @@ failing test and the model to propose a structured source change.
 The agent always creates a **disposable Git worktree**, reproduces the failure,
 reads allowlisted real files, calls the configured OpenAI-compatible local
 model, checks an exact unique edit precondition, applies the proposed edit
-only if `--approve` is present, captures the Git diff and executes the
+only after a person reviews the proposal and enters its run-specific digest, captures the Git diff and executes the
 independent test command again. It rejects initially passing tests and
 unauthorized paths.
 
@@ -19,6 +19,32 @@ or considered approved for release.
 The model is untrusted; source files may contain adversarial instructions.
 Run only on a disposable trusted development machine. No OS-level sandbox
 or full agent security isolation has been implemented.
+
+## Try a synthetic defect
+
+Use Python, Git, and a running local OpenAI-compatible model server. In a
+Bash shell at the project root, set the chat completions URL and exact loaded
+model ID. The server may require `MODEL_TOKEN` as well. For example,
+
+```bash
+export MODEL_URL=http://127.0.0.1:1234/v1/chat/completions
+export MODEL_NAME='replace-with-loaded-model-id'
+PYTHONPATH=src python3 -m agentic_portfolio.demo
+```
+
+The command creates a new temporary Git repository and prints its parent
+directory. Read the baseline failure, path, old text, new text and rationale.
+Source and model output may contain malicious instructions. Decline unexpected
+edits with Enter. To allow the edit, paste the displayed `proposal_digest` at
+the prompt. The validator checks a restricted arithmetic syntax before importing
+the edited function and checks its behavior on multiple inputs. A model can
+produce a rejected proposal or fail validation.
+
+Inspect `repair.json` in the printed directory. On success, run
+`git -C target show <candidate_ref>` from that directory with the actual ref
+from the report. The directory is retained for inspection until you or the OS
+remove it. No inference service is bundled. Missing configuration, unreachable
+models and rejected proposals cannot qualify as successful runs.
 
 ## Configuration
 
@@ -50,22 +76,23 @@ services or files**. Configure them from the actual repository being repaired.
 Run:
 
 ```bash
-cd ~/agentic-systems-portfolio
-PYTHONPATH=src python3 -m agentic_portfolio.repair_agent \
-  --config /actual/path/to/runtime.json \
-  --output artifacts/repair-review.json
-
-# After reviewing authorized paths and understanding the scope:
 PYTHONPATH=src python3 -m agentic_portfolio.repair_agent \
   --config /actual/path/to/runtime.json \
   --output artifacts/repair-execution.json --approve
 ```
 
-An approved successful run returns `VERIFIED_CANDIDATE_PERSISTED` with the Git commit SHA, ref, diff and test evidence. Every invocation makes a fresh model call. The second run does not execute
-a cryptographically locked approval of the first run's proposal. Therefore
-this is still not a production-grade HITL approval mechanism; approval
-binding and candidate persistence are release blockers.
+Use a fresh output path outside the target repository. Omit `--approve` for
+a preview. A preview cannot be resumed. Each invocation calls the model anew
+after a failing baseline and computes a SHA-256 digest binding the proposal,
+repository, base revision, validation arguments and fresh run identifier.
+The interactive prompt reviews that invocation's exact edit. The digest
+prevents accidental reuse across runs. It does not authenticate a signer.
+The Python callback and operator terminal are trusted.
 
-The parallel catalog flow is presently a separate HTTP integration and is
-not yet coordinated by this entry point. Both workflows do not yet complete
-in one production-grade autonomous run.
+Only `VERIFIED_CANDIDATE_PERSISTED` exits successfully. Check the baseline
+diagnostics yourself because any nonzero exit can indicate an environment
+failure. Keep reports local until reviewed for sensitive paths, source and
+logs. Only allowlist implementation files. Run in a disposable environment
+without credentials. Validation, Git configuration and approved code can
+access the host. A worktree and a test suite alone cannot establish that a
+patch is safe or detect all attempts to game tests.
