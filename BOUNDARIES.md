@@ -5,6 +5,7 @@ The operator supplies a trusted repository, allowlist and test command. Verify t
 | Threat | Control | Remaining risk |
 | --- | --- | --- |
 | Instructions embedded in source | Restrict proposal shape, path and replacement. Review the exact edit before approval. | A syntactically valid change can still be harmful. Reject changes that disable checks or special-case tests. |
+| Credentials in the execution environment | Use an isolated account and inject only necessary credentials. | The validator inherits many environment variables. Removing `PYTHONPATH` does not remove API tokens. The local admission client is also trusted code. |
 | Unexpected edits | Detached worktree, bounded replacement and diff review | A linked worktree shares Git metadata. Tests, hooks and model-authored code can execute with operator privileges. Use an isolated machine without secrets. |
 | Stale or misleading test result | Require a failing baseline, rerun with a fresh bytecode cache and enforce a timeout | Flaky tests and unrelated failures can mislead. A timeout may leave descendants. Inspect the failure reason. |
 | Misapplied approval | Compare the displayed digest. Separately verify signed grants where required. | Interactive confirmation alone provides no proof of reviewer identity. Protect signing keys and trusted time. |

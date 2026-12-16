@@ -32,17 +32,19 @@ This standard applies to changes to the Python package, its tests, verification 
 
 Run the [quality commands](QA.md#reproduce-the-checks) at the repository root in a clean checkout. Use the versions in [CI](.github/workflows/verify.yml). The [coverage policy](pyproject.toml) requires every measured executable line of the package to run. Branch coverage, input coverage, fault detection, live inference and production safety are separate questions.
 
+When adding a test module, assign it to one workflow in the [operator guide](docs/WORKFLOWS.md). The workflow check rejects missing and duplicate module assignments. Run a focused group from a clean checkout after committing the changes on your branch.
+
 The [test inventory](tests/required.txt) is reviewed source. To propose a change, compare discovery with the inventory before editing it.
 
 ```sh
-PYTHONPATH=src python -m tools.verify_suite --list | diff -u tests/required.txt -
+PYTHONPATH=src python3 -m tools.verify_suite --list | diff -u tests/required.txt -
 ```
 
 The [runner](tools/verify_suite.py) captures a plan before running cases and compares the required, discovered and successful IDs. Duplicate, missing, substituted, skipped and unexpected cases block acceptance. Inspect the [runner tests](tests/test_verification_policy.py). A missing receipt or an interrupted run is inconclusive and blocks acceptance. A reviewer must check inventory reductions against the base branch. Someone who can rewrite both the suite and the runner can defeat these local checks.
 
 The [mutation checks](tools/check_mutations.py) copy source to a temporary directory and run each test against the original and a changed predicate. EDIT-01 reverses the no-op guard. GRANT-01 permits equality at expiry. The original must pass. The changed copy must fail the expected assertion. A timeout, import error or surviving change blocks the job. These probes cover only the named predicates.
 
-Review the plan, outcomes, mutation results, coverage and qualification report from the same workflow run. Check the revision, file hashes and runner identity before relying on them. The Git identities describe the checkout. The file hashes describe measured inputs, including local modifications. A changed policy, dependency, oracle, environment or source requires fresh verification. Reports are local observations without independent signatures.
+Review the plan, outcomes, workflow receipts, mutation results, coverage and qualification report from the same workflow run. Check the revision, file hashes and runner identity before relying on them. The Git identities describe the checkout. The file hashes describe measured inputs, including local modifications. A changed policy, dependency, oracle, environment or source requires fresh verification. Reports are local observations without independent signatures.
 
 ## Merge and release
 

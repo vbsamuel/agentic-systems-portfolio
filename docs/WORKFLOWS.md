@@ -42,7 +42,7 @@ The [verifier](../tools/verify_workflows.py) assigns each required test to one p
 3. **Classify each trial.** Use **accepted** when both the expected state and independent observation match. Use **failed** for contradictory evidence or an unauthorized effect. Use **inconclusive** for missing, ambiguous or untrusted evidence. Only an expected refusal with a verified absence of the forbidden effect counts as an accepted negative trial.
 4. **Report denominators.** For each workflow report accepted, failed and inconclusive counts over all planned trials. Count unexecuted trials as inconclusive. Separate negative controls from attempts to achieve a business result. For zero observations report *unknown*. Never average unrelated workflows into a release score.
 
-The operating steps below require separate, authorized inputs. Keep source, model output, journals and signing material private. Perform fault injection only on disposable copies.
+If a command fails, use the [symptom guide](../TROUBLESHOOTING.md) before repeating the attempt. The operating steps below require separate, authorized inputs. Keep source, model output, journals and signing material private. Perform fault injection only on disposable copies.
 
 ## Record one decision per trial
 
@@ -78,10 +78,10 @@ Control modules are `test_demo test_native_spans`
 
 **Task.** Practice saying no. In a fresh [demo](../QUICKSTART.md#run-the-live-demo) confirm the baseline diagnostic says that zero returned −1 instead of 1. Check the proposed target, replacement and rationale. Press Enter at the approval prompt.
 
-**Verify.** Set `REPO="$RUN_DIR/target"` using the directory printed by the demo. Replay as in W05. Require `DECLINED`, no mutation event, no candidate and a clean source checkout. In this fresh target the following commands should print nothing. On an existing project compare the before and after ref lists instead.
+**Verify.** Follow [the result check](../QUICKSTART.md#check-the-result) to set the report and repository variables and replay as in W05. Require `DECLINED`, no mutation event, no candidate and a clean source checkout. In this fresh target the following commands should print nothing. On an existing project compare the before and after ref lists instead.
 
 ```bash
-git -C "$REPO" status --porcelain
+git -C "${REPO:?set REPO}" status --porcelain
 git -C "$REPO" for-each-ref refs/agentic-repairs/
 ```
 
@@ -107,7 +107,7 @@ Control modules are `test_persistent_repair test_candidate_lineage`
 
 ```bash
 export REPORT="$RUN_DIR/repair.json" REPO="$RUN_DIR/target"
-python3 -m agentic_portfolio.repair_replay "$REPORT" \
+PYTHONPATH=src python3 -m agentic_portfolio.repair_replay "$REPORT" \
   --sha256 "$EXPECTED_SHA256" --journal "$REPORT.events.jsonl"
 ```
 

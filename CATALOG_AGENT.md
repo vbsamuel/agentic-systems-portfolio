@@ -2,6 +2,8 @@
 
 The local example compares authoritative products with a published collection. The [comparison](src/agentic_portfolio/catalog.py) indexes records by SKU and checks title, description, price, currency, availability and image URL. Missing or duplicate identifiers raise an error. A missing product on either side requires escalation.
 
+For example, the [synthetic input](config/local-vertical.example.json) lists P-1 at 119.00 USD on the channel and 100.00 USD in the authoritative collection. Verify that the proposed correction covers P-1, that price is authorized and that replacing the collection will preserve unrelated data. If any of those checks fail, stop before signing.
+
 ## What the model can decide
 
 The [decision validator](src/agentic_portfolio/catalog_agent.py) accepts `action`, `skus` and `rationale`. The SKU set must match the findings. `ESCALATE` stops publication. `CORRECT` requires explicit source authority and permission for every affected field. The decision digest covers the decision, authority policy, both collection hashes and the published version tag.

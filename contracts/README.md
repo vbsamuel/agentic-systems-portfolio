@@ -4,7 +4,7 @@ Start with [the inventory](services.json). Each key under `modules` names a sour
 
 ## Trace a repair
 
-Follow `demo` to `repair_agent.execute`. A failed baseline permits a model request through `integrated_run.invoke_model`. Inspect `model_http` for the information leaving the process. The response proposes a change. Approval binds the reviewed proposal before the edit. Validation runs through the configured test process with host permissions. Check the recorded diff, independent result and Git ref before deciding whether to retain a candidate. Inspect unresolved worktrees or refs after interruption. Never infer a rollback from an exception.
+Follow `demo` to `repair_agent.execute`. A failed baseline permits a model request through `integrated_run.invoke_model`. Inspect `model_router` for deployment selection and `model_adapter` for dispatch. The default loopback URL can use the external `local_chat` client. Other HTTP requests use `model_http`. See [local admission](../docs/MODEL_ROUTING.md#local-admission) for the wire contract. The response proposes a change. Approval binds the reviewed proposal before the edit. Validation runs through the configured test process with host permissions. Check the recorded diff, independent result and Git ref before deciding whether to retain a candidate. Inspect unresolved worktrees or refs after interruption. Never infer a rollback from an exception.
 
 Use [repair replay](../src/agentic_portfolio/repair_replay.py) with a separately trusted file digest. Compare the recorded decision, event order and resource observations with the saved journal when available. Missing token usage and unknown cost remain unknown. Replay checks saved evidence. A reviewer still needs fresh validation to establish current behavior.
 
@@ -25,8 +25,8 @@ For catalog operations, follow `catalog_agent` to `http_integration` and `effect
 Run from the repository root.
 
 ```sh
-python -m tools.check_services
-python -m unittest discover -s tests -p test_services.py
+python3 -m tools.check_services
+PYTHONPATH=src python3 -m unittest discover -s tests -p test_services.py
 ```
 
 The [checker](../tools/check_services.py) parses source without importing the package or calling external services. It checks module membership, static imports, public symbol names, standard CLI guards, known direct adapter calls, contract fields and test file links. It scans the package and holds one module syntax tree at a time alongside the inventory. It reads no private runtime configuration.

@@ -1,6 +1,6 @@
 # Service execution and evidence
 
-Start with the [service inventory](contracts/services.json), [contract conventions](contracts/README.md) and [CI checker](tools/check_services.py). Each internal module has a designated owner, operation and review entry. The public surface lists other callable helpers. These are logical boundaries within the Python package. They do not imply separately deployed network services. Git, the validation process, the model endpoint, the product endpoint, SQLite, OpenSSH and the OS lock facility have separate external contracts.
+Start with the [service inventory](contracts/services.json), [contract conventions](contracts/README.md) and [CI checker](tools/check_services.py). Each internal module has a designated owner, operation and review entry. The public surface lists other callable helpers. These are logical boundaries within the Python package. They do not imply separately deployed network services. Git, the validation process, the optional host admission client, the model endpoint, the product endpoint, SQLite, OpenSSH and the OS lock facility have separate external contracts.
 
 ## Control and information flow
 
@@ -10,8 +10,14 @@ flowchart LR
   Repair -->|base commit| Git
   Git -->|detached checkout| Validator
   Validator -->|exit and diagnostics| Repair
-  Repair -->|selected source and failure| Model
-  Model -->|untrusted JSON| Repair
+  Repair -->|task and deployment settings| Router
+  Router -->|selected endpoint| Adapter
+  Repair -->|selected source and failure| Adapter
+  Adapter -->|direct HTTP| Model
+  Adapter -->|managed loopback| Client
+  Client --> Model
+  Model -->|completion| Adapter
+  Adapter -->|untrusted JSON| Repair
   Repair -->|proposal and digest| Operator
   Operator -->|matching digest| Repair
   Repair -->|bounded replacement| Worktree
@@ -60,13 +66,13 @@ Run the [demo](QUICKSTART.md) or [repair command](REPAIR_AGENT.md). Keep the pri
 
 ```sh
 export PYTHONPATH=src
-python -m agentic_portfolio.repair_replay "$REPORT" --sha256 "$EXPECTED_SHA256" --journal "$REPORT.events.jsonl"
+python3 -m agentic_portfolio.repair_replay "$REPORT" --sha256 "$EXPECTED_SHA256" --journal "$REPORT.events.jsonl"
 ```
 
 A successful replay command means the recorded history checks out. Read the returned status to distinguish failure, preview, decline and verified candidate. For a persisted candidate only, run
 
 ```sh
-python -m tools.verify_candidate "$REPORT" --sha256 "$EXPECTED_SHA256" --repository "$REPO"
+python3 -m tools.verify_candidate "$REPORT" --sha256 "$EXPECTED_SHA256" --repository "$REPO"
 ```
 
 Reports contain private paths, source and diagnostic output. The standalone CLI creates exclusive report and sidecar files with restricted permissions on POSIX. It flushes and synchronizes each checkpoint, the final report and then a terminal record. An incomplete file, missing terminal record or digest discrepancy blocks joint verification. If the last checkpoint is a persistence intent, inspect the named ref before taking action. Do not infer rollback from a timeout. File synchronization alone cannot guarantee directory persistence, device survival or protection against a malicious local writer. Embedded callers own their persistence. The integrated coordinator uses its SQLite event journal for resume.

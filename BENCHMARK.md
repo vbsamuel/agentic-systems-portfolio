@@ -7,14 +7,17 @@ Use [the benchmark CLI](tools/benchmark_replay.py) with an existing repair repor
 From a clean checkout with the project Python environment active, set REPORT to a local JSON file and EXPECTED_SHA256 to the independently retained digest. The following POSIX shell commands keep output outside the source files. The example iteration count is a sampling choice.
 
 ```sh
+(
 set -eu
 export PYTHONPATH=src
 git rev-parse HEAD
 git status --porcelain
 mkdir -p artifacts/operator-runs
 receipt=$(mktemp artifacts/operator-runs/benchmark.XXXXXXXX)
-python -m tools.benchmark_replay "$REPORT" --sha256 "$EXPECTED_SHA256" --iterations 100 > "$receipt"
+python3 -m tools.benchmark_replay "$REPORT" --sha256 "$EXPECTED_SHA256" --iterations 100 > "$receipt"
 cat "$receipt"
+printf 'Receipt %s\n' "$receipt"
+)
 ```
 
 Use a new process for a second run. Compare the input and output digests, source hashes and runtime identity. Record the clean revision, operating conditions and hardware alongside the receipts. Failure to produce a complete receipt blocks comparison. Verify the digest against the original record and inspect the local replay error before retrying. Preserve failed inputs for investigation. Never replace the trusted digest to make a changed file pass.
@@ -29,4 +32,4 @@ Use a new process for a second run. Compare the input and output digests, source
 
 A second receipt can establish repeatability across reads of retained bytes. It cannot establish provenance, persistence after a storage failure, candidate availability, live inference cost, validation latency or production throughput. Independently inspect the actual Git repository for candidate durability. No network call, worktree edit or model inference is part of this benchmark.
 
-Run the [sampler tests](tests/test_benchmark.py) with `PYTHONPATH=src python -m unittest discover -s tests -p test_benchmark.py`. These isolate statistics, input rejection and drift detection. Their temporary data provides no operational measurements.
+Run the [sampler tests](tests/test_benchmark.py) with `PYTHONPATH=src python3 -m unittest discover -s tests -p test_benchmark.py`. These isolate statistics, input rejection and drift detection. Their temporary data provides no operational measurements.

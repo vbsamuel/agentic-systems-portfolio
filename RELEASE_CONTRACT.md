@@ -7,20 +7,23 @@
 Run this in Bash at the repository root. The empty manifest contains no assertions. A missing command or unreadable file must never count as a successful rejection.
 
 ```bash
+(
 set -eu
 export PYTHONPATH=src
 scratch=$(mktemp -d)
 printf '%s\n' '{"evidence":[]}' > "$scratch/manifest.json"
 rc=0
-python -m agentic_portfolio.release_gate \
+python3 -m agentic_portfolio.release_gate \
   --manifest "$scratch/manifest.json" --evidence-root "$scratch" \
   --output "$scratch/decision.json" || rc=$?
 test "$rc" -eq 2
-python - "$scratch/decision.json" <<'PY'
+python3 - "$scratch/decision.json" <<'PY'
 import json, sys
 from pathlib import Path
 from agentic_portfolio.release_gate import CAPABILITIES, SYSTEMS
 
+if not __debug__:
+    raise RuntimeError("Run without Python optimization to enable the checks")
 decision = json.loads(Path(sys.argv[1]).read_bytes())
 required = {(s, c) for s in SYSTEMS for c in CAPABILITIES}
 rows = decision["gates"]
@@ -29,6 +32,7 @@ assert decision["required"] == len(required) == len(rows)
 assert {(r["system"], r["capability"]) for r in rows} == required
 assert all(r["errors"] == ["MISSING_EVIDENCE"] for r in rows)
 PY
+)
 ```
 
 For an actual assessment, supply an independently collected manifest, a read-only evidence root and a new output path outside that root. Treat malformed input, missing output and any unexpected exit as inconclusive. Never reuse a previous decision after a failed command.
@@ -56,7 +60,7 @@ Use `check_id` equal to `system:capability`, the matching `system` and `capabili
 Run the fault checks with Python and Git in the same checkout.
 
 ```bash
-PYTHONPATH=src:tests python -m unittest -v test_release_gate test_evidence_integrity \
+PYTHONPATH=src:tests python3 -m unittest -v test_release_gate test_evidence_integrity \
   test_extra_evidence.EvidenceTests.test_release_cli_blocks_missing_or_escaping_artifacts
 ```
 
