@@ -1,9 +1,9 @@
 # Follow a running workflow
 
-Use the monitor on a trusted local machine to watch a report change during execution. Set `REPORT` to the run JSON path printed by the workflow. Start the server from the repository root in a separate terminal.
+Use the monitor on a trusted local machine to watch a report change during execution. Set `REPORT` in the monitoring terminal to the absolute path of the run JSON. The standalone demo writes its final report at completion. Use [the offline view](WORKBENCH.md) for a finished repair. Start the server from the repository root in a separate terminal.
 
 ```sh
-PYTHONPATH=src python3 -m agentic_portfolio.live_monitor --report "$REPORT" --port 0
+PYTHONPATH=src python3 -m agentic_portfolio.live_monitor --report "${REPORT:?set REPORT}" --port 0
 ```
 
 Open the loopback URL printed by the command. The operating system selects the port. Stop the server with Ctrl+C. The server has no user authentication. Keep it on the local machine and avoid port forwarding.

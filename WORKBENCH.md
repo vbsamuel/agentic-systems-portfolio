@@ -1,12 +1,13 @@
 # Inspect a run offline
 
-Set `REPORT` to the saved repair or integrated run JSON. Set `VIEW` to a separate, unused HTML path outside the checkout. Run from the repository root.
+After [checking the repair report](QUICKSTART.md#check-the-result), use the same `REPORT` variable. For an integrated run, set it to the saved run JSON instead. From the repository root, create a private directory for the HTML file.
 
 ```sh
-PYTHONPATH=src python3 -m agentic_portfolio.workbench --report "$REPORT" --output "$VIEW"
+VIEW="$(mktemp -d)/run.html"
+PYTHONPATH=src python3 -m agentic_portfolio.workbench --report "${REPORT:?set REPORT}" --output "$VIEW"
 ```
 
-Open the generated file locally. It embeds the evidence and can expose source text and validation output. Rebuild it to see subsequent changes. Omitting `--report` creates an empty view marked unverified.
+Open the printed HTML path in a local browser. The viewer reads the saved report without contacting a model. It embeds the evidence and can expose source text and validation output. Rebuild it to see subsequent changes. Omitting `--report` creates an empty view marked unverified.
 
 ## Read the evidence
 

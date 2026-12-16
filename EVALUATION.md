@@ -17,7 +17,7 @@ The arithmetic and boundary cases exercise small, inspectable changes. The contr
 From the repository root in Bash, use a Python environment with Git available.
 
 ```bash
-PYTHONPATH=src:tests python -m unittest -v test_evaluate \
+PYTHONPATH=src:tests python3 -m unittest -v test_evaluate \
   test_extra_evidence.EvidenceTests.test_failed_evaluation_and_counterfeit_metrics
 ```
 
@@ -25,7 +25,7 @@ PYTHONPATH=src:tests python -m unittest -v test_evaluate \
 
 ## Collect and independently recompute
 
-Start with a clean checkout and a trusted local endpoint configured as in [Quickstart](QUICKSTART.md). Run in an isolated environment. A restricted syntax tree reduces the accepted language but cannot enforce CPU or memory safety. Keep unrelated secrets and data out of the execution environment.
+Start with a clean checkout and a trusted local endpoint configured as in [Quickstart](QUICKSTART.md). Run in an isolated environment. Use a dedicated shell without `set -e` for the live batch so you can inspect nonzero outcomes. A restricted syntax tree reduces the accepted language but cannot enforce CPU or memory safety. Keep unrelated secrets and data out of the execution environment.
 
 The harness uses the [demo model selection](QUICKSTART.md#run-the-live-demo). With no model settings it uses the local reference service and Gemma 4 (`google/gemma-4-12b`). The [deployment policy](docs/MODEL_ROUTING.md) selected by `MODEL_ROUTER` takes precedence over endpoint overrides.
 
@@ -37,7 +37,9 @@ git rev-parse HEAD
 git status --porcelain
 mkdir -p artifacts/operator-runs
 session=$(mktemp -d artifacts/operator-runs/evaluation.XXXXXXXX)
-python -m agentic_portfolio.evaluate run "$session/cases"
+evaluation_rc=0
+python3 -m agentic_portfolio.evaluate run "$session/cases" || evaluation_rc=$?
+printf 'Session %s, exit code %s\n' "$session" "$evaluation_rc"
 ```
 
 Inspect each proposal before entering its digest. Press Enter to decline. The run prints a summary when enough evidence exists. Save the exit code and retain the directory even on failure. Every completed attempt writes a case JSON containing the input hash, revision, model name, elapsed time and repair report. Its sibling Git repository holds the candidate ref if persisted. Keep these private and preserve the Git metadata when transferring them for independent review.
@@ -45,7 +47,7 @@ Inspect each proposal before entering its digest. Press Enter to decline. The ru
 At the recorded checkout, set `session` to the retained parent directory. Recompute without sending another model request.
 
 ```bash
-PYTHONPATH=src python -m agentic_portfolio.evaluate metrics "$session/cases"
+PYTHONPATH=src python3 -m agentic_portfolio.evaluate metrics "$session/cases"
 ```
 
 Compare every field with the original summary. The harness checks case names and input hashes, consistent revision and model labels, baseline assertions and validator exit codes. For a claimed success, it also checks post-edit assertions, agreement between approved and proposed digests, and local Git ref resolution. The metrics reader trusts the saved stage records. Independently retain file digests and compare the reported revision to the actual checkout. A rewritten directory can be internally consistent.

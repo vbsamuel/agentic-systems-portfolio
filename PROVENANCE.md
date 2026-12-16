@@ -11,6 +11,7 @@ Start with the source revision and matching [workflow run](https://github.com/vb
 | Evidence | What to check |
 | --- | --- |
 | [Test plan and outcomes](tools/verify_suite.py) | Match the plan hash, input hashes and test IDs. Check for errors and omissions. |
+| [Workflow receipts](tools/verify_workflows.py) | Match the plan and outcomes digests to the same checkout. A focused receipt identifies the controls executed for one workflow. It contains no proof of a live deployment. |
 | [Repair report](src/agentic_portfolio/repair_agent.py) | Compare the file digest with the value retained separately at execution. Verify the event sequence and terminal state through [replay](SERVICE_MODEL.md). |
 | [Git objects](tools/verify_candidate.py) | Compare the parent, path, file mode, blob bytes, diff and current ref in the original target repository. |
 | [Evaluation inputs](evidence/repair-cases/) | Identify the synthetic defects and control cases. Use the [evaluation procedure](EVALUATION.md) to collect outcomes. Inputs alone supply no success rate. |

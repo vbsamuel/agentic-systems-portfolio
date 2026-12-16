@@ -15,6 +15,8 @@ For an output named `run.json`, the coordinator uses companion files in the same
 | `run.effects.sqlite3` | Was a publication intent prepared, verified or left uncertain? | Created on the publication path. An intent alone cannot establish what the server committed. |
 | Target repository | Does the saved candidate ref still point to the recorded commit? | The ref establishes availability. Inspect the commit and diff to assess its contents. |
 
+When a response is lost after a write, follow [the readback procedure](docs/WORKFLOWS.md#w10-recover-an-interrupted-operation) before retrying.
+
 The repair attempt has its own identity inside `engineering`. Use the outer run ID to correlate publication authorization and the journal. Use the nested proposal digest for the engineering edit. Neither is interchangeable with the decision digest used for signing.
 
 ## Diagnose a blocked run

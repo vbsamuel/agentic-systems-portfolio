@@ -1,12 +1,13 @@
 # Verifying a repair build
 
-A QA review should answer three questions. Did the intended tests run? Did they detect the faults they claim to detect? Which observations can be reproduced for this exact revision? Start with the [verification workflow](.github/workflows/verify.yml), then inspect the receipts below. For model behavior, use the separate [repair evaluation](EVALUATION.md).
+For one scenario, use the [focused workflow checks](docs/WORKFLOWS.md#run-the-checks). To reproduce the [CI workflow](.github/workflows/verify.yml), run the full sequence below. For model behavior, use the separate [repair evaluation](EVALUATION.md).
 
 ## Reproduce the checks
 
 Use a clean, disposable checkout on Ubuntu with Bash, Python 3.12, Git, OpenSSH tools including `ssh-keygen`, and permission to bind local loopback sockets. Run from the repository root. Package installation and vulnerability lookup need network access. No model credentials are required for these checks. Use a fresh checkout per run because generated reports reuse file names.
 
 ```bash
+(
 set -euo pipefail
 git rev-parse HEAD
 test -z "$(git status --porcelain)"
@@ -26,16 +27,17 @@ python -m tools.check_mutations
 coverage xml -o artifacts/coverage.xml
 coverage report -m | tee artifacts/coverage.txt
 python -m agentic_portfolio.qualification --output artifacts/qualification.json
+)
 ```
 
-The [documentation check](tools/check_docs.py) verifies local links, section anchors and the opening of the README. The [service check](tools/check_services.py) compares static package structure and recognized adapter calls to [declared boundaries](contracts/services.json). Dynamic behavior still needs execution tests. If a command fails, retain its diagnostics and inspect only reports generated during that attempt. For a failed coverage threshold, run `coverage report -m` directly to see the missing lines.
+The [documentation check](tools/check_docs.py) verifies local links, section anchors and the opening of the README. The [service check](tools/check_services.py) compares static package structure and recognized adapter calls to [declared boundaries](contracts/services.json). Dynamic behavior still needs execution tests. If a command fails, retain its diagnostics and inspect only reports generated during that attempt. For a failed coverage threshold, run `.venv/bin/coverage report -m` directly to see the missing lines.
 
 ## Inspect fault detection
 
 These focused tests isolate the evidence behind critical decisions. They can run independently of the complete suite. The [engineering standard](CODING_STANDARD.md#review-map) maps each rule to its implementation, caller and negative test.
 
 ```bash
-PYTHONPATH=src:tests python -m unittest -v \
+PYTHONPATH=src:tests python3 -m unittest -v \
   test_verification_policy test_repair_agent test_persistent_repair \
   test_replay test_approval_grants test_evidence_integrity test_release_gate
 ```
@@ -68,11 +70,24 @@ Download `qualification-<sha>` and `dependency-inventory-<sha>` from the same wo
 
 For a local run, compare `sha256sum artifacts/plan.json` with the receipt. The [suite runner](tools/verify_suite.py) compares tracked inputs before and after execution. A party able to replace both records can also recompute their hashes. Retain trusted copies separately.
 
-## Reproduce security checks
+### Check downloaded receipts
 
-Use the same Bash environment and a separate installation target. The scanner checks every tracked file without a baseline. It cannot establish the absence of secrets from history.
+Extract the qualification archive into a private directory outside the checkout. Set `RECEIPTS` to the directory containing both JSON files. Run at the same commit with no local changes. The command recomputes the workflow mapping without repeating the tests.
 
 ```bash
+PYTHONPATH=src python3 -m tools.verify_workflows --artifacts "${RECEIPTS:?set RECEIPTS}"
+```
+
+If the revision or inputs differ, [diagnose the mismatch](TROUBLESHOOTING.md#tests-and-ci). Preserve both sets of evidence.
+
+## Reproduce security checks
+
+Use the virtual environment created above and a separate installation target. The scanner checks every tracked file without a baseline. It cannot establish the absence of secrets from history.
+
+```bash
+(
+set -euo pipefail
+source .venv/bin/activate
 python -m pip install "detect-secrets (==1.5.0)" pip-audit
 git ls-files -z | xargs -0 detect-secrets-hook
 audit=$(mktemp -d)
@@ -82,6 +97,8 @@ python -m venv "$audit/target"
   | grep -vi '^agentic-systems-portfolio' > "$audit/dependencies.txt"
 pip-audit -r "$audit/dependencies.txt" \
   -f cyclonedx-json -o "$audit/sbom.json"
+printf 'Audit directory %s\n' "$audit"
+)
 ```
 
 The inventory covers the target installation after filtering the project entry. Scanner versions, package resolution and advisory data can change between runs. Record the environment and review discrepancies before relying on the [release assessment](RELEASE_CONTRACT.md).

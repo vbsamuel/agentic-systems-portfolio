@@ -4,26 +4,41 @@ The demo defaults to Gemma 4 12B through a local OpenAI-compatible reference end
 
 ## Inspect a route without sending a prompt
 
-Run these commands from the repository root in Bash. The example permits only the local Gemma deployment. The DeepSeek entry is dormant. The first command that sends a prompt is the demo.
+From the repository root in Bash, preview the active policy or, if neither policy variable is present, the [example](../config/model-router.example.json). The example allows only the local Gemma deployment. DeepSeek is listed but disabled. This block runs in a subshell. It leaves your model settings unchanged.
 
-```sh
-export PYTHONPATH=src
-export MODEL_ROUTER="$PWD/config/model-router.example.json"
-export MODEL_ROUTER_SHA256="$(sha256sum "$MODEL_ROUTER" | cut -d' ' -f1)"
-for task in repair diagnosis catalog
-do
-  python3 -m agentic_portfolio.model_router "$task" "$MODEL_ROUTER" \
-    --sha256 "$MODEL_ROUTER_SHA256" || exit 1
-done
+```bash
+(
+  set -eu
+  export PYTHONPATH=src
+  if [[ -v MODEL_ROUTER || -v MODEL_ROUTER_SHA256 ]]; then
+    policy=${MODEL_ROUTER:?a policy file is required}
+    pin=${MODEL_ROUTER_SHA256:?obtain the approved digest for this preview}
+  else
+    policy=config/model-router.example.json
+    pin=$(sha256sum "$policy" | cut -d' ' -f1)
+  fi
+  for task in repair diagnosis catalog
+  do
+    python3 -m agentic_portfolio.model_router "$task" "$policy" --sha256 "$pin"
+  done
+)
 ```
 
-Each decision includes the policy file digest, the required capabilities, eligible deployment fingerprints, scores and selected name. Compare the selected name with the URL, model, revision and protocol in the [policy](../config/model-router.example.json). A successful preview establishes eligibility only. It does not probe connectivity, check credentials or attest to installed weights.
+Each receipt names the selected deployment, required capabilities, eligible fingerprints, scores and policy digest. Compare the selected entry with the expected URL, model ID, revision and protocol. A policy intended only for repair can legitimately reject other tasks. For a repair-only policy, change the loop header to `for task in repair`.
 
-```sh
-python3 -m agentic_portfolio.demo
+### Apply an approved policy
+
+The preview does not select the example for later calls. For a managed deployment, obtain the approved path and digest independently. Set both variables in the shell that will run the [demo](../QUICKSTART.md#inspect-the-repair) or [evaluation](../EVALUATION.md).
+
+```bash
+read -r -p 'Approved policy path: ' MODEL_ROUTER
+read -r -p 'Trusted policy SHA-256: ' MODEL_ROUTER_SHA256
+export MODEL_ROUTER MODEL_ROUTER_SHA256
+PYTHONPATH=src python3 -m agentic_portfolio.model_router repair "$MODEL_ROUTER" \
+  --sha256 "$MODEL_ROUTER_SHA256"
 ```
 
-For managed use, supply the digest independently from a trusted deployment process. Computing a digest from the same file detects subsequent changes only. Protect the policy, environment and executable from modification. Restrict network egress separately. An operator who controls the process can unset the routing variables or use the transport directly.
+Stop if the preview fails or selects an unexpected destination. Computing a digest from the same file detects only later changes. Protect the policy, environment and executable. Restrict network egress separately. An operator who controls the process can change these settings.
 
 ## Local admission
 
@@ -47,7 +62,7 @@ Copy the policy outside the checkout. Assign a unique deployment name under `dep
 
 The [router](../src/agentic_portfolio/model_router.py) filters by the ordered allowlist and requires every task capability. Labels express operator qualifications. Test them against representative inputs before adding a deployment. The workflow retains its system prompt and optional output token limit. Managed routing replaces URL, model, protocol and credentials. The [adapter](../src/agentic_portfolio/model_adapter.py) permits HTTPS and loopback HTTP, bypasses environment proxies and refuses redirects. A failed request ends the attempt. No second provider receives the prompt.
 
-Managed requests have a 180-second socket timeout and a 100,000-byte response ceiling. A socket timeout does not bound the entire workflow. Missing usage or price stays unknown. Ollama totals require both prompt and completion counts. Trace events record the decision and call outcome. The repair request event also binds the route into the proposal's approval lineage. Model generation can vary even at temperature zero. Replay reconstructs the recorded decision without regenerating text.
+The managed route sets a 180-second timeout and a 100,000-byte response ceiling. Direct HTTP uses a socket timeout. The local client runs under a subprocess timeout. A socket timeout does not bound the entire workflow. Missing usage or price stays unknown. Ollama totals require both prompt and completion counts. Trace events record the decision and call outcome. The repair request event also binds the route into the proposal's approval lineage. Model generation can vary even at temperature zero. Replay reconstructs the recorded decision without regenerating text.
 
 ## Derive and evaluate a candidate policy
 
@@ -55,30 +70,42 @@ This is an offline contextual bandit. The task supplies the context and each eli
 
 For a managed repair, retain the original report and its independently recorded SHA-256. Check successful candidates against their Git objects using the [repair verification procedure](../REPAIR_AGENT.md). The extractor checks the file digest and replays the event chain. It counts a persisted verified candidate as one and a failed independent verification as zero. Declines, outages and incomplete reports cannot supply either label. A report hash alone cannot establish whether a validator was trustworthy.
 
-```sh
+Set `TRAIN_REPORT` and `HOLDOUT_REPORT` to different managed repair reports, and set `TRAIN_SHA256` and `HOLDOUT_SHA256` to their independently retained file digests. Use the approved policy variables above. This example is suitable for a single eligible deployment. A larger deployment set needs evidence for every eligible model.
+
+```bash
+(
+set -euC
+export PYTHONPATH=src
+NEW_POLICY="$(mktemp -d)/candidate.json"
 python3 -m agentic_portfolio.model_router experience "$TRAIN_REPORT" \
   --sha256 "$TRAIN_SHA256"
 python3 -m agentic_portfolio.model_router update "$MODEL_ROUTER" \
   --sha256 "$MODEL_ROUTER_SHA256" \
   --training "$TRAIN_REPORT" "$TRAIN_SHA256" \
   --validation "$HOLDOUT_REPORT" "$HOLDOUT_SHA256" > "$NEW_POLICY"
+printf 'Candidate policy %s\n' "$NEW_POLICY"
+sha256sum "$NEW_POLICY"
+)
 ```
 
-Use a **new, private output path**. Enable Bash noclobber with `set -C` before redirecting output. The shell truncates its target before starting Python. Repeat either flag for additional reports. The update retains previous observations and emits a candidate to stdout only after validation. Each row contains a task, deployment fingerprint, report integrity digest, verification flag and binary outcome. Never ingest records supplied by the model. The policy file is trusted input. Hand-written rows can falsely assert verification. Automated extraction covers repair only.
+Only inspect a candidate after a successful exit. A failed command may leave an empty file. Repeat either flag for additional reports. The update retains previous observations and emits a candidate to stdout only after validation. Each row contains a task, deployment fingerprint, report integrity digest, verification flag and binary outcome. Never ingest records supplied by the model. The policy file is trusted input. Hand-written rows can falsely assert verification. Automated extraction covers repair only.
 
 For each task and deployment, the [estimator](../src/agentic_portfolio/learning.py) starts with a Beta(1,1) prior. After s successes in n training trials, its posterior mean is (s + 1) / (n + 2). With no observations for the task, all scores are one half. The first allowed eligible deployment wins ties. Otherwise every eligible deployment needs training and disjoint validation observations. Each must beat the constant one-half predictor's Brier loss of 0.25. Loss is the mean squared difference between the frozen probability and binary outcomes. The highest passing posterior mean wins. Missing support, duplicate evidence or a failing deployment blocks the learned route.
 
 A low Brier loss can describe a model that reliably fails. Require acceptable task success, regression rate, latency and resource use before adoption. Compare on matched workloads across deployments. Keep related defects in the same partition and include older behavioral contracts alongside new cases. Refresh holdouts between evaluations to reduce selection bias. Different report hashes do not guarantee independent cases. Only attempted and validated actions receive labels, so the score cannot estimate how an untried model would have performed.
 
-Preview the candidate with the first command block using its new path and digest. Promote by switching the protected path and pin together. Keep prior versions for rollback. Changing deployment metadata changes its fingerprint and requires fresh evidence. The router recomputes scores from the full history on each call. File size and processing time grow with retained observations.
+Run the repair preview against the candidate path and its new digest in a separate shell. Promote by switching the protected path and pin together. Keep prior versions for rollback. Changing deployment metadata changes its fingerprint and requires fresh evidence. The router recomputes scores from the full history on each call. File size and processing time grow with retained observations.
 
 ## Reproduce the controls
 
-```sh
+```bash
+(
+export PYTHONPATH=src
 for suite in model_adapter model_router learning replay
 do
   python3 -m unittest discover -s tests -p "test_${suite}.py" -v || exit 1
 done
+)
 ```
 
 The transport tests use a loopback HTTP fixture. The replay tests exercise Git and validators with controlled proposals. These checks measure protocol and decision behavior. Assess model quality separately with the [evaluation workflow](../EVALUATION.md).
