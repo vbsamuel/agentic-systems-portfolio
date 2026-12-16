@@ -34,14 +34,17 @@ Read the final unittest result for each command. An individual test can intentio
 
 Choose your model before running the demo. Check the [data boundary](BOUNDARIES.md) first. If `MODEL_ROUTER` points to a [deployment policy](docs/MODEL_ROUTING.md), that policy takes precedence for **all model calls**. Confirm the selected destination can receive the inputs.
 
-### Local Ollama
+### Headless reference service
 
-With no model environment variables set, the demo sends requests to `http://127.0.0.1:11434/api/chat` for Gemma 4 (`gemma4:e4b`). Start Ollama locally. If the model is missing, download it before running the demo.
+The default is `google/gemma-4-12b` at `http://127.0.0.1:1234/v1/chat/completions`. Use a provisioned host. A managed host can expose the [admission client](docs/MODEL_ROUTING.md#local-admission) for automatic loading. Check the service from the same Linux environment as the agent.
 
 ```sh
-ollama pull gemma4:e4b
-ollama list
+export LOCAL_LLM_BASE_URL=http://127.0.0.1:1234/v1
+export OPENAI_BASE_URL="$LOCAL_LLM_BASE_URL"
+curl --noproxy '*' --max-time 5 --fail --silent --show-error "$LOCAL_LLM_BASE_URL/models"
 ```
+
+An empty list can indicate a healthy idle service with automatic loading disabled. Check the detailed inventory and deployment policy before interpreting it as a missing artifact.
 
 ### Optional OpenAI-compatible endpoint
 
@@ -54,7 +57,7 @@ export MODEL_NAME='replace-with-your-loaded-model-id'
 
 ### Inspect the repair
 
-Run this command after choosing a route. For local Ollama, skip the optional exports above.
+Run this command after choosing a route. For the local reference deployment, skip the optional exports above.
 
 ```sh
 python3 -m agentic_portfolio.demo
@@ -99,7 +102,7 @@ Expect an empty working-tree status and a diff confined to the proposed edit. Ke
 | Symptom | Next check |
 | --- | --- |
 | Unexpected provider | Check `MODEL_ROUTER` and its policy first. Then check whether the shell supplies both `MODEL_URL` and `MODEL_NAME`. |
-| Local model unavailable | Confirm Ollama is running and `ollama list` includes `gemma4:e4b`. |
+| Local model unavailable | Check service readiness, the exact inventory key, GPU reservation and active work. |
 | Connection refused or invalid response | Check the server address, loaded model and response contract. The runner does not substitute a fallback answer. |
 | `DECLINED` or `AWAITING_APPROVAL` | No candidate is expected. A preview does not grant permission for a later run. |
 | `FAILED_VERIFICATION` | Compare baseline and post-edit diagnostics. Preserve the failing example and keep the validator unchanged. |

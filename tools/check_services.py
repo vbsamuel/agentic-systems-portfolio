@@ -53,6 +53,8 @@ def _external_calls(tree: ast.Module, module: str) -> list[str]:
             argv = node.args[0]
             if isinstance(argv, ast.Name) and argv.id in ("argv", "command"):
                 dependencies.add("validator")
+            elif ast.unparse(argv) == "['/usr/local/bin/local-model-chat', 'chat']":
+                dependencies.add("local_chat")
             elif (
                 isinstance(argv, ast.List)
                 and argv.elts

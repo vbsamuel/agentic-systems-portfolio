@@ -12,7 +12,7 @@ Keep validators, test data, build scripts and configuration outside the edit all
 
 ## Configure the run
 
-Use a private JSON file outside both checkouts. Supply the target repository root, the actual command and a model endpoint approved to receive the selected source files and diagnostics. The following example uses an OpenAI-compatible endpoint for a custom repository. The [demo](QUICKSTART.md#run-the-live-demo) has its own local Ollama default. If `MODEL_ROUTER` points to a [deployment policy](docs/MODEL_ROUTING.md), it takes precedence over the model endpoint in this file.
+Use a private JSON file outside both checkouts. Supply the target repository root, the actual command and a model endpoint approved to receive the selected source files and diagnostics. The following example uses an OpenAI-compatible endpoint for a custom repository. The [demo](QUICKSTART.md#run-the-live-demo) defaults to the headless reference service. If `MODEL_ROUTER` points to a [deployment policy](docs/MODEL_ROUTING.md), it takes precedence over the model endpoint in this file.
 
 ```json
 {

@@ -129,6 +129,29 @@ class ModelAdapterTests(unittest.TestCase):
             ),
         )
 
+    def test_headless_reference(self):
+        config = dict(
+            CONFIG,
+            url="http://127.0.0.1:1234/v1/chat/completions",
+            task="repair",
+            token="ignored",
+        )
+        with (
+            patch("agentic_portfolio.model_adapter.Path.is_file", return_value=True),
+            patch("agentic_portfolio.model_adapter.subprocess.run") as call,
+        ):
+            call.return_value.returncode = 0
+            call.return_value.stdout = json.dumps(
+                {"model": "fixture", "choices": [{"message": {"content": "answer"}}]}
+            ).encode()
+            self.assertEqual(chat(config, "question"), ("answer", {}))
+            sent = json.loads(call.call_args.kwargs["input"])
+            self.assertEqual(sent["task"], "repair")
+            self.assertNotIn("ignored", str(sent))
+            call.return_value.returncode = 2
+            with self.assertRaisesRegex(ValueError, "admission"):
+                chat(config, "question")
+
     def test_managed_identity(self):
         config = dict(CONFIG, route={"selected": "approved"})
         for actual in ("other", None, "fixture"):

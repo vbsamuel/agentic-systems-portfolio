@@ -35,8 +35,15 @@ class RouteTests(unittest.TestCase):
                 {"token": "other", "url": "unused", "system_prompt": "system"}, task
             )
 
+    def test_local_boundary(self):
+        with (
+            temporary_env({"LOCAL_LLM_BASE_URL": "https://example.invalid"}),
+            self.assertRaisesRegex(ValueError, "loopback"),
+        ):
+            demo.endpoint()
+
     def test_modes(self):
-        self.assertEqual(demo.endpoint()["model"], "gemma4:e4b")
+        self.assertEqual(demo.endpoint()["model"], "google/gemma-4-12b")
         with temporary_env({"MODEL_ROUTER": str(POLICY), "MODEL_URL": "unused"}):
             self.assertEqual(demo.endpoint()["route"]["selected"], "gemma-local")
             with self.assertRaisesRegex(ValueError, "decision changed"):
@@ -44,7 +51,7 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(self.dispatch()["token"], "")
         self.policy["allowed"] = ["deepseek-local", "gemma-local"]
         self.assertEqual(self.dispatch("diagnosis")["protocol"], "openai")
-        self.assertEqual(self.dispatch("catalog")["protocol"], "ollama")
+        self.assertEqual(self.dispatch("catalog")["protocol"], "openai")
         self.entries["deepseek-local"]["token_env"] = "TEST_ROUTER_AUTH"
         with self.assertRaisesRegex(ValueError, "credential"):
             self.dispatch()

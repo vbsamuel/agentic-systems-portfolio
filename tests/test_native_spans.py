@@ -31,7 +31,7 @@ class NativeSpanTests(unittest.TestCase):
             stage = journal.append("run", "stage_started", {"name": "catalog"})
             cfg = {
                 "model": "actual-model-id",
-                "url": "http://127.0.0.1:1234/v1/chat/completions",
+                "url": "https://model.example.invalid/v1/chat/completions",
                 "system_prompt": "Return JSON",
                 "token": "private-not-for-journal",
                 "timeout_seconds": 3,

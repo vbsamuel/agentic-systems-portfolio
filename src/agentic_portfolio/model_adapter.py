@@ -5,8 +5,10 @@ retry. The timeout applies to socket operations, not the entire workflow.
 """
 
 import json
+import subprocess
 from collections.abc import Callable
 from contextlib import AbstractContextManager
+from pathlib import Path
 from typing import Any, BinaryIO
 from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
@@ -125,8 +127,34 @@ def chat(
     if type(timeout) not in (int, float) or not 0 < timeout <= 3600:
         raise ValueError("invalid timeout_seconds")
     request = _request(config, protocol, prompt)
-    with opener(request, timeout) as response:
-        raw = response.read(limit + 1)
+    local = (
+        protocol == "openai"
+        and config["url"] == "http://127.0.0.1:1234/v1/chat/completions"
+        and Path("/usr/local/bin/local-model-chat").is_file()
+    )
+    if local:
+        assert isinstance(request.data, bytes)
+        payload = json.loads(request.data)
+        payload["task"] = config.get(
+            "task", (config.get("route") or {}).get("task", "chat")
+        )
+        result = subprocess.run(
+            ["/usr/local/bin/local-model-chat", "chat"],
+            input=json.dumps(payload).encode(),
+            capture_output=True,
+            timeout=timeout,
+            check=False,
+        )
+        if result.returncode:
+            raise ValueError(
+                f"local admission or inference failed (exit {result.returncode})"
+            )
+        raw = result.stdout
+    else:
+        with opener(request, timeout) as response:
+            raw = response.read(limit + 1)
     if len(raw) > limit:
         raise ValueError("model response exceeds configured byte limit")
-    return _decode(protocol, raw, config["model"] if config.get("route") else None)
+    return _decode(
+        protocol, raw, config["model"] if local or config.get("route") else None
+    )

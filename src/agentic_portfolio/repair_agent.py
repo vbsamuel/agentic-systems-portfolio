@@ -272,7 +272,7 @@ def _attempt(
                     "failure": baseline,
                 }
             )
-            endpoint = route(config["model_endpoint"], "repair")
+            endpoint = dict(route(config["model_endpoint"], "repair"), task="repair")
             event(
                 "model_request",
                 prompt_sha256=hashlib.sha256(prompt.encode()).hexdigest(),

@@ -24,7 +24,7 @@ flowchart TD
 
 The [demo](src/agentic_portfolio/demo.py) creates a temporary repository where `increment(0)` returns `-1` instead of `1`. The model may edit `arithmetic.py`. The validator lives outside that allowlist.
 
-With no model settings, the demo uses Gemma 4 (`gemma4:e4b`) through local Ollama at `http://127.0.0.1:11434/api/chat`. Follow the [quickstart](QUICKSTART.md#run-the-live-demo) to prepare the model, then run from the repository root.
+The default deployment is headless Gemma 4 12B (`google/gemma-4-12b`) on the [loopback reference service](QUICKSTART.md#run-the-live-demo). Run from the repository root on a provisioned host.
 
 ```sh
 PYTHONPATH=src python3 -m agentic_portfolio.demo
