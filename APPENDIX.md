@@ -6,8 +6,6 @@ The [repair demo](QUICKSTART.md) ends with a candidate for inspection. The optio
 | --- | --- |
 | Trace state and recovery across Git and HTTP | [Coordinator](LIVE_E2E.md) |
 | Investigate without publishing | [Diagnostics](INTEGRATED_RUN.md) |
-| Trace state and recovery across Git and HTTP | [Coordinator](LIVE_E2E.md) |
-| Investigate without publishing | [Diagnostics](INTEGRATED_RUN.md) |
 | Check what a correction would replace and how a failed write is investigated | [Catalog decisions](CATALOG_AGENT.md) |
 | Run the synthetic scenario and decide whether to sign a local change | [Operator procedure](OPERATOR_RELEASE.md) |
 | Follow a running process on the same machine | [Live monitor](LIVE_MONITOR.md) |

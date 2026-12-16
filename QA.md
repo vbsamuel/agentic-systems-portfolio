@@ -31,7 +31,7 @@ The [documentation check](tools/check_docs.py) verifies local links, section anc
 
 ## Inspect fault detection
 
-These focused tests isolate the evidence behind critical decisions. They can run independently of the complete suite.
+These focused tests isolate the evidence behind critical decisions. They can run independently of the complete suite. The [engineering standard](CODING_STANDARD.md#review-map) maps each rule to its implementation, caller and negative test.
 
 ```bash
 PYTHONPATH=src:tests python -m unittest -v \

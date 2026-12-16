@@ -29,9 +29,13 @@ def check() -> None:
             and "catalog" in "\n".join(body.splitlines()[:120]).lower()
         ):
             raise SystemExit("README introduction must focus on repair")
-        if len(re.findall(r"^# [^\n]+", body, re.MULTILINE)) != 1:
+        prose = re.sub(r"^```.*?^```[ \t]*$", "", body, flags=re.MULTILINE | re.DOTALL)
+        if len(re.findall(r"^# [^\n]+", prose, re.MULTILINE)) != 1:
             raise SystemExit(f"{doc.name} needs a single document title")
-        for link in re.findall(r"\]\(([^ )]+)\)", body):
+        rows = re.findall(r"^\|.*\]\(.*\|$", prose, re.MULTILINE)
+        if len(rows) != len(set(rows)):
+            raise SystemExit(f"{doc.name} repeats a navigation row")
+        for link in re.findall(r"\]\(([^ )]+)\)", prose):
             url = urlsplit(link)
             if url.scheme or url.netloc:
                 continue
