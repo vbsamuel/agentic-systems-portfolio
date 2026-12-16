@@ -196,8 +196,8 @@ class PublicationTests(unittest.TestCase):
         for method, path, key, payload, status in [
             ("GET", "published", "bad", None, 401),
             ("GET", "missing", self.key, None, 404),
-            ("PUT", "published", "bad", products, 401),
-            ("PUT", "catalog", self.key, products, 403),
+            ("PUT", "published", "bad", None, 401),
+            ("PUT", "catalog", self.key, None, 403),
             ("PUT", "published", self.key, None, 413),
             ("PUT", "published", self.key, {"products": []}, 400),
             ("PUT", "published", self.key, {"products": [{"sku": "x"}]}, 400),
