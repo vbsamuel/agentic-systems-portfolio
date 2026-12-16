@@ -35,6 +35,7 @@ ruff check src tests tools
 ruff format --check src tests tools
 mypy src tools
 python tools/check_docs.py
+python tools/check_services.py
 export PYTHONPATH=src
 coverage run --source=agentic_portfolio -m tools.verify_suite
 python -m tools.check_mutations

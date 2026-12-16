@@ -17,6 +17,7 @@ jobs:
       - run: ruff format --check src tests tools
       - run: mypy src tools
       - run: python tools/check_docs.py
+      - run: python tools/check_services.py
   integration:
     runs-on: ubuntu-latest
     steps:

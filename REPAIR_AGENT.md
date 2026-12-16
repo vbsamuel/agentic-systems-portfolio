@@ -96,3 +96,10 @@ logs. Only allowlist implementation files. Run in a disposable environment
 without credentials. Validation, Git configuration and approved code can
 access the host. A worktree and a test suite alone cannot establish that a
 patch is safe or detect all attempts to game tests.
+
+## Replay and recovery
+
+The standalone runner creates a private report and a sibling file ending in
+`.events.jsonl`. Preserve the printed SHA-256 separately. See the
+[decision model and verification commands](SERVICE_MODEL.md) for deterministic
+replay, independent Git object checks and recovery after an incomplete write.

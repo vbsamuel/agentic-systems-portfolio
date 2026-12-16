@@ -143,7 +143,10 @@ def stage(
 
 
 def execute(config: dict[str, Any]) -> dict[str, Any]:
-    """Diagnose the repository and catalog, then recheck authorized actions."""
+    """Diagnose repository and channel state without granting publication authority."""
+    approval = config.get("approved_actions", {})
+    if approval.get("catalog_writeback"):
+        raise ValueError("diagnostics cannot publish; use the signed review workflow")
     events: list[dict[str, Any]] = []
     run_id = str(uuid.uuid4())
     repo = str(Path(config["engineering"]["repository"]).resolve(strict=True))
@@ -197,7 +200,6 @@ def execute(config: dict[str, Any]) -> dict[str, Any]:
             ),
         ),
     )
-    approval = config.get("approved_actions", {})
     engineering_mutation = {"status": "NOT_AUTHORIZED"}
     if approval.get("engineering_validation"):
         engineering_mutation = stage(
@@ -206,45 +208,9 @@ def execute(config: dict[str, Any]) -> dict[str, Any]:
             "independent_verification",
             lambda: run_command(validation, repo, max_time),
         )
-    catalog_mutation = {"status": "NOT_AUTHORIZED"}
-    if approval.get("catalog_writeback"):
-        if not observed["etag"]:
-            raise ValueError("catalog mutation requires If-Match version")
-        if not findings["findings"]:
-            catalog_mutation = {"status": "NO_CHANGE_NEEDED"}
-        else:
-            if any(
-                f["field"] in ("page", "catalog_record") for f in findings["findings"]
-            ):
-                raise ValueError(
-                    "catalog identities ambiguous; automatic writeback denied"
-                )
-            products = {p["sku"]: dict(p) for p in observed["body"]}
-            for product in truth["body"]:
-                if product["sku"] not in products:
-                    raise ValueError("SKU mismatch")
-                for field in (
-                    "title",
-                    "description",
-                    "price",
-                    "currency",
-                    "availability",
-                    "image_url",
-                ):
-                    if field not in product or product[field] is None:
-                        raise ValueError("missing authoritative value: " + field)
-                    products[product["sku"]][field] = product[field]
-            catalog_mutation = stage(
-                events,
-                "catalog",
-                "conditional_publish",
-                lambda: call(
-                    channel_ep,
-                    method="PUT",
-                    payload={"products": list(products.values())},
-                    version=observed["etag"],
-                ),
-            )
+    catalog_mutation = {
+        "status": "REVIEW_REQUIRED" if findings["findings"] else "NO_CHANGE_NEEDED"
+    }
     post = stage(
         events, "catalog", "independent_post_observation", lambda: call(channel_ep)
     )
@@ -265,9 +231,7 @@ def execute(config: dict[str, Any]) -> dict[str, Any]:
         and final_rev == source["revision"]
         and engineering_mutation.get("exit_code", 1) == 0
     )
-    catalog_ok = post_result["status"] == "PASS" and (
-        not findings["findings"] or catalog_mutation.get("status") == 200
-    )
+    catalog_ok = post_result["status"] == "PASS" and not findings["findings"]
     return {
         "run_id": run_id,
         "status": "PASS" if engineering_ok and catalog_ok else "BLOCKED",

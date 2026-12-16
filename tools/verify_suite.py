@@ -30,6 +30,7 @@ def subjects() -> dict[str, str]:
                 "src",
                 "tests",
                 "tools",
+                "contracts",
                 "evidence/repair-cases",
                 "pyproject.toml",
                 "CODING_STANDARD.md",

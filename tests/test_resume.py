@@ -11,7 +11,7 @@ from agentic_portfolio.live_e2e import execute
 
 
 class ResumeTests(unittest.TestCase):
-    def test_resume_reuses_valid_candidate_and_rejects_ref_drift(self):
+    def test_unbound_legacy_success_and_ref_drift_block_resume(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             repo = root / "repo"
@@ -70,18 +70,9 @@ class ResumeTests(unittest.TestCase):
                 },
             }
             with patch("agentic_portfolio.live_e2e.execute_repair") as repair:
-                with patch(
-                    "agentic_portfolio.live_e2e.model_governed_reconcile",
-                    return_value={
-                        "status": "AWAITING_APPROVAL",
-                        "verified": False,
-                        "writeback_performed": False,
-                    },
-                ):
-                    out = execute(cfg, str(artifact))
+                with self.assertRaisesRegex(ValueError, "malformed repair evidence"):
+                    execute(cfg, str(artifact))
                 repair.assert_not_called()
-            self.assertEqual(out["run_id"], "existing-run")
-            self.assertEqual(out["state"], "BLOCKED_CATALOG")
             git("update-ref", "-d", ref)
             with self.assertRaises(subprocess.CalledProcessError):
                 execute(cfg, str(artifact))

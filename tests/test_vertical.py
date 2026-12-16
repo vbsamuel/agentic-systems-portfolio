@@ -120,6 +120,13 @@ class VerticalTests(unittest.TestCase):
                 ),
             )
             config["approvals"]["catalog_writeback"] = True
+            with patch("agentic_portfolio.live_e2e.execute_repair") as repeat:
+                with (
+                    patch.dict(config["vertical"], timeout_seconds=31),
+                    self.assertRaisesRegex(ValueError, "policy changed"),
+                ):
+                    run(config, str(artifact))
+                repeat.assert_not_called()
             with temporary_env({"AGENTIC_APPROVAL_SIGNING_KEY": key}):
                 result = run(config, str(artifact))
             self.assertEqual(result["run_id"], pending["run_id"])

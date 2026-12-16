@@ -372,32 +372,35 @@ class CliTests(unittest.TestCase):
             ),
             patch.object(integrated, "call") as call,
         ):
-            call.side_effect = [truth, observed, {"status": 200}, truth]
-            self.invoke(integrated, self.args, 0)
-            self.assertEqual(call.call_args_list[2].kwargs["version"], "2")
+            with self.assertRaisesRegex(ValueError, "cannot publish"):
+                integrated.execute(config)
+            call.assert_not_called()
+            config["approved_actions"]["catalog_writeback"] = False
+            self.cfg.write_text(json.dumps(config))
             call.side_effect = [truth, truth, truth]
+            self.invoke(integrated, self.args, 0)
             self.assertEqual(
-                integrated.execute(config)["catalog"]["mutation"]["status"],
+                json.loads(self.out.read_text())["catalog"]["mutation"]["status"],
                 "NO_CHANGE_NEEDED",
             )
-            for before, after, error in (
-                (truth, dict(observed, etag=""), "If-Match"),
-                (truth, dict(observed, body=[]), "ambiguous"),
-                ({"body": [{"sku": "x"}]}, observed, "missing authoritative"),
+            for before, after in (
+                (truth, observed),
+                (truth, dict(observed, etag="")),
+                (truth, dict(observed, body=[])),
+                ({"body": [{"sku": "x"}]}, observed),
             ):
-                call.side_effect = [before, after]
-                with self.assertRaisesRegex(ValueError, error):
-                    integrated.execute(config)
-            call.side_effect = [truth, dict(observed, body=[])]
-            with (
-                patch.object(
-                    integrated,
-                    "report",
-                    return_value={"findings": [{"field": "title"}]},
-                ),
-                self.assertRaisesRegex(ValueError, "SKU mismatch"),
-            ):
-                integrated.execute(config)
+                call.side_effect = [before, after, after]
+                result = integrated.execute(config)
+                self.assertEqual(result["status"], "BLOCKED")
+                self.assertEqual(
+                    result["catalog"]["mutation"]["status"], "REVIEW_REQUIRED"
+                )
+            self.assertTrue(
+                all(
+                    item.kwargs.get("method", "GET") == "GET"
+                    for item in call.call_args_list
+                )
+            )
             call.side_effect = TimeoutError
             self.invoke(integrated, self.args, 2)
             self.assertEqual(json.loads(self.out.read_text())["status"], "FAILED")

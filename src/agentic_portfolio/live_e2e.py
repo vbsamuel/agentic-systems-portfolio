@@ -22,7 +22,8 @@ from .catalog_agent import model_governed_reconcile
 from .event_journal import EventJournal
 from .http_integration import Endpoint, synchronize
 from .repair_agent import execute as execute_repair
-from .repair_agent import review
+from .repair_agent import review, runtime_identity
+from .repair_replay import replay
 from .trace_spans import stage_scope
 
 
@@ -91,6 +92,26 @@ def execute(config: dict[str, Any], output: str | Path) -> dict[str, Any]:
         )
     journal = EventJournal(str(Path(output).with_suffix(".events.sqlite3")))
     last = journal.read(record["run_id"])
+    if prior:
+        receipt = replay(candidate)
+        anchors = [
+            event["payload"].get("repair_integrity")
+            for event in last
+            if event["kind"] == "engineering_outcome"
+        ]
+        bound = config["engineering"]
+        if (
+            receipt["runtime"] != runtime_identity()
+            or not anchors
+            or set(anchors) != {receipt["integrity"]}
+            or candidate["repository"] != str(Path(bound["repository"]).resolve())
+            or candidate["allowed_files"] != sorted(set(bound["allowed_files"]))
+            or candidate["command"] != bound["validation_command"]
+            or candidate["timeout_seconds"] != int(bound["timeout_seconds"])
+        ):
+            raise ValueError(
+                "resume refused: original review or execution policy changed"
+            )
     parent = last[-1]["event_id"] if last else None
 
     def emit(kind: str, payload: dict[str, Any]) -> str:
@@ -181,6 +202,7 @@ def execute(config: dict[str, Any], output: str | Path) -> dict[str, Any]:
         "engineering_outcome",
         {
             "status": engineering.get("status"),
+            "repair_integrity": engineering.get("integrity"),
             "candidate_revision": engineering.get("candidate_revision"),
         },
     )

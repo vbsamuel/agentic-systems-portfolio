@@ -44,7 +44,7 @@ Worktree isolation keeps ordinary edits out of the source checkout. The subproce
 
 ## Architecture
 
-[Engineering rules and verification](CODING_STANDARD.md)
+[Service map and decision flow](SERVICE_MODEL.md) | [Contracts](contracts/README.md) | [Engineering rules](CODING_STANDARD.md)
 
 - [Demo](src/agentic_portfolio/demo.py) creates the sample repository.
 - [Repair runner](src/agentic_portfolio/repair_agent.py) coordinates proposal validation, operator review, Git and subprocesses. [Repair details](REPAIR_AGENT.md).
