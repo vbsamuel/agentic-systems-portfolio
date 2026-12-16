@@ -3,16 +3,16 @@
 import hashlib
 import io
 import json
-import runpy
 import sqlite3
 import subprocess
 import sys
 import tempfile
 import unittest
-import warnings
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, patch
+
+from cli_runner import run_cli_module
 
 from agentic_portfolio import approval_grants, evaluate, release_gate, ssh_approval
 from agentic_portfolio import export_qualification as exporter
@@ -48,13 +48,9 @@ class EvidenceTests(unittest.TestCase):
         with (
             patch.object(sys, "argv", [module.__name__, *map(str, args)]),
             redirect_stdout(stdout),
-            warnings.catch_warnings(),
         ):
-            warnings.filterwarnings(
-                "ignore", message=".*found in sys.modules.*", category=RuntimeWarning
-            )
             with self.assertRaises(SystemExit) as raised:
-                runpy.run_module(module.__name__, run_name="__main__")
+                run_cli_module(module.__name__)
             self.assertEqual(raised.exception.code, expected, stdout.getvalue())
         return json.loads(stdout.getvalue())
 

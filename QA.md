@@ -20,7 +20,7 @@ mypy src tools
 python tools/check_docs.py
 python tools/check_services.py
 python -m tools.verify_suite --list | diff -u tests/required.txt -
-coverage run --source=agentic_portfolio -m tools.verify_suite
+PYTHONWARNINGS=error coverage run --source=agentic_portfolio -m tools.verify_suite
 python -m tools.check_mutations
 coverage xml -o artifacts/coverage.xml
 coverage report -m | tee artifacts/coverage.txt
@@ -68,17 +68,17 @@ For a local run, compare `sha256sum artifacts/plan.json` with the receipt. The [
 
 ## Reproduce security checks
 
-Use the same Bash environment and a separate installation target. Review any [baseline](.secrets.baseline) entries independently. The scanner checks tracked files against that baseline and cannot establish the absence of secrets from history.
+Use the same Bash environment and a separate installation target. The scanner checks every tracked file without a baseline. It cannot establish the absence of secrets from history.
 
 ```bash
-python -m pip install detect-secrets==1.5.0 pip-audit
-git ls-files -z -- . ':(exclude).secrets.baseline' | xargs -0 detect-secrets-hook --baseline .secrets.baseline
+python -m pip install "detect-secrets (==1.5.0)" pip-audit
+git ls-files -z | xargs -0 detect-secrets-hook
 audit=$(mktemp -d)
 python -m venv "$audit/target"
 "$audit/target/bin/python" -m pip install --upgrade pip .
 "$audit/target/bin/python" -m pip freeze --all --exclude-editable \
   | grep -vi '^agentic-systems-portfolio' > "$audit/dependencies.txt"
-pip-audit --no-deps --disable-pip -r "$audit/dependencies.txt" \
+pip-audit -r "$audit/dependencies.txt" \
   -f cyclonedx-json -o "$audit/sbom.json"
 ```
 

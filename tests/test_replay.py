@@ -4,7 +4,6 @@ import copy
 import hashlib
 import io
 import json
-import runpy
 import sys
 import tempfile
 import unittest
@@ -12,6 +11,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
+from cli_runner import run_cli_module
 from env_scope import temporary_env
 
 from agentic_portfolio import model_router, repair_agent, repair_replay
@@ -234,7 +234,7 @@ class ReplayTests(unittest.TestCase):
             redirect_stdout(io.StringIO()),
             self.assertRaises(SystemExit) as rc,
         ):
-            runpy.run_module(repair_replay.__name__, run_name="__main__")
+            run_cli_module(repair_replay.__name__)
         self.assertEqual(rc.exception.code, 0)
         with self.assertRaisesRegex(ValueError, "ambiguous"):
             repair_replay._unique([("stage", 1), ("stage", 2)])

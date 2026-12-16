@@ -12,7 +12,7 @@ class OneReleaseContractTests(unittest.TestCase):
             config="runtime",
             report="report",
             reviewer="reviewer",
-            ssh_private_key="private",
+            ssh_private_key=str(Path(root) / "reviewer.key"),
             allowed_signers="public",
             evidence_output=str(Path(root) / "evidence.json"),
             workbench_output=str(Path(root) / "dashboard.html"),

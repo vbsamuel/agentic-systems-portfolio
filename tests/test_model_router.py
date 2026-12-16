@@ -3,7 +3,6 @@
 import hashlib
 import io
 import json
-import runpy
 import sys
 import tempfile
 import unittest
@@ -11,6 +10,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
+from cli_runner import run_cli_module
 from env_scope import temporary_env
 
 from agentic_portfolio import demo
@@ -118,7 +118,7 @@ class RouteTests(unittest.TestCase):
             redirect_stdout(output),
             self.assertRaises(SystemExit) as status,
         ):
-            runpy.run_module(router.__name__, run_name="__main__")
+            run_cli_module(router.__name__)
         self.assertEqual(status.exception.code, 0)
         self.assertEqual(json.loads(output.getvalue())["selected"], "gemma-local")
         args[1] = "experience"
