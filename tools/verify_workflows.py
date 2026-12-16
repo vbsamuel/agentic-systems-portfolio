@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from typing import Any
 
@@ -122,7 +123,8 @@ def main() -> int:
         before = subjects()
         if args.run is not None:
             groups = {args.run: groups[args.run]}
-            focused(groups[args.run])
+            with redirect_stdout(sys.stderr):
+                focused(groups[args.run])
             evidence: Row = {"source": "focused_execution"}
         else:
             evidence = verify(args.artifacts, required, revision, tree, before)
