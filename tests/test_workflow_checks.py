@@ -1,15 +1,42 @@
 """Challenge the workflow map and forged or incomplete execution receipts."""
 
 import hashlib
+import io
 import json
+import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
+from tools import verify_workflows
 from tools.verify_workflows import EXCEPTIONS, GUIDE, INVENTORY, mapping, verify
 
 
 class WorkflowChecks(unittest.TestCase):
+    def test_focused_json_isolated_from_progress(self):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with (
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+            patch.object(sys, "argv", ["workflow", "--run", "W04"]),
+            patch.object(
+                verify_workflows,
+                "focused",
+                side_effect=lambda ids: print("running", ids[0]),
+            ),
+            patch.object(verify_workflows, "subjects", return_value={}),
+            patch.object(
+                verify_workflows.subprocess,
+                "check_output",
+                side_effect=["commit", "tree", b"", "commit"],
+            ),
+        ):
+            self.assertEqual(verify_workflows.main(), 0)
+        self.assertIn("running", stderr.getvalue())
+        self.assertEqual(list(json.loads(stdout.getvalue())["workflows"]), ["W04"])
+
     def test_complete_partition(self):
         required = INVENTORY.read_text().splitlines()
         text = GUIDE.read_text(encoding="utf-8")
@@ -49,7 +76,7 @@ class WorkflowChecks(unittest.TestCase):
             receipt.write_text(json.dumps(result))
             args = (root, ids, "one", "tree", inputs)
             self.assertEqual(verify(*args)["plan_sha256"], result["plan_sha256"])
-            for patch in (
+            for override in (
                 dict(passed=ids[:1] * 2),
                 dict(passed=ids[:1]),
                 dict(executed=1),
@@ -58,7 +85,7 @@ class WorkflowChecks(unittest.TestCase):
                 dict(plan_sha256="other"),
                 *[{name: [ids[0]]} for name in EXCEPTIONS],
             ):
-                receipt.write_text(json.dumps(result | patch))
+                receipt.write_text(json.dumps(result | override))
                 with self.assertRaises(ValueError):
                     verify(*args)
             receipt.write_text(json.dumps(result))
