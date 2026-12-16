@@ -22,3 +22,4 @@ __pycache__/
 /artifacts/coverage.txt
 /artifacts/repair-execution.json
 /artifacts/repair-execution.json.events.jsonl
+/artifacts/workflows.json
